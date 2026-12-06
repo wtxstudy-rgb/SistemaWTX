@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-wtx-bg font-sans text-wtx-text antialiased;
+  }
+  ::selection {
+    background: rgba(37, 99, 235, 0.45);
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-wtx-blue/70 ring-offset-2 ring-offset-wtx-bg;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-wtx-border bg-wtx-surface;
+  }
+  .input {
+    @apply w-full rounded-lg border border-wtx-border bg-wtx-bg px-3 py-2.5 text-sm text-wtx-text placeholder:text-wtx-muted/60 transition-colors focus:border-wtx-blue;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-wtx-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-wtx-blue-hover disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-wtx-muted transition-colors hover:bg-wtx-raised hover:text-wtx-text;
+  }
+}
+
+@layer components {
+  .md {
+    @apply text-sm leading-relaxed text-wtx-text;
+  }
+  .md > * + * {
+    @apply mt-3;
+  }
+  .md h1,
+  .md h2,
+  .md h3 {
+    @apply font-semibold text-white;
+  }
+  .md h1 {
+    @apply text-lg;
+  }
+  .md h2 {
+    @apply text-base;
+  }
+  .md ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+  .md ol {
+    @apply list-decimal space-y-1 pl-5;
+  }
+  .md code {
+    @apply rounded bg-wtx-raised px-1 py-0.5 text-[12px];
+  }
+  .md pre {
+    @apply overflow-x-auto rounded-lg border border-wtx-border bg-wtx-bg p-3;
+  }
+  .md pre code {
+    @apply bg-transparent p-0;
+  }
+  .md table {
+    @apply w-full border-collapse text-xs;
+  }
+  .md th,
+  .md td {
+    @apply border border-wtx-border px-2 py-1 text-left;
+  }
+  .md blockquote {
+    @apply border-l-2 border-wtx-blue pl-3 text-wtx-muted;
+  }
+}

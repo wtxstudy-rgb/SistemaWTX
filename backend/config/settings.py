@@ -1,0 +1,212 @@
+import json
+import os
+from datetime import timedelta
+from pathlib import Path
+
+import dj_database_url
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env_bool(name, default=False):
+    return os.environ.get(name, "1" if default else "0").lower() in ("1", "true", "yes")
+
+
+DEBUG = env_bool("DJANGO_DEBUG", False)
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "dev-only-insecure-key-change-me-rotate-before-production"
+    else:
+        raise RuntimeError("DJANGO_SECRET_KEY é obrigatório fora do modo DEBUG.")
+
+ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "corsheaders",
+    "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
+    "apps.core",
+    "apps.accounts",
+    "apps.billing",
+    "apps.crm",
+    "apps.scheduling",
+    "apps.dashboard",
+    "apps.ai",
+    "apps.phase4",
+    "apps.assistant",
+]
+
+MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# Banco: PostgreSQL via DATABASE_URL; sem ela, SQLite local (útil para testes).
+DATABASES = {
+    "default": dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=60,
+    )
+}
+
+AUTH_USER_MODEL = "accounts.User"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "pt-br"
+TIME_ZONE = "America/Sao_Paulo"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o]
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "600/min",
+        "login": "10/min",
+        "ai": "30/min",
+        "ai_test": "6/min",
+        "assistant": os.environ.get("ASSISTANT_RATE", "20/min"),
+    },
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 25,
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "15"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "7"))),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
+
+# --- Inteligência artificial ---
+# Provedor simulado ("Simulado, sem custo"): útil para desenvolvimento e testes. Em produção, deixe desligado
+# para que nenhuma empresa receba respostas simuladas por engano.
+AI_ALLOW_MOCK = env_bool("AI_ALLOW_MOCK", DEBUG)
+# Executa a orquestração dentro da própria requisição (sem worker Celery). Apenas desenvolvimento e testes.
+AI_RUN_INLINE = env_bool("AI_RUN_INLINE", False)
+AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "60"))
+# Teto de tokens (entrada + saída) de uma única execução, para evitar custos descontrolados.
+AI_MAX_TOKENS_PER_EXECUTION = int(os.environ.get("AI_MAX_TOKENS_PER_EXECUTION", "60000"))
+AI_MAX_CALLS_PER_EXECUTION = int(os.environ.get("AI_MAX_CALLS_PER_EXECUTION", "12"))
+
+# --- Busca semântica (embeddings do Gemini) ---
+# Os trechos dos documentos são enviados ao Google para gerar vetores; por isso fica desligado até a WTX decidir (privacidade/contrato).
+EMBEDDINGS_ENABLED = env_bool("EMBEDDINGS_ENABLED", False)
+EMBEDDINGS_API_KEY = os.environ.get("EMBEDDINGS_API_KEY", "") or os.environ.get("GEMINI_API_KEY", "")
+EMBEDDINGS_MODEL = os.environ.get("EMBEDDINGS_MODEL", "gemini-embedding-001")
+EMBEDDINGS_DIMENSIONS = int(os.environ.get("EMBEDDINGS_DIMENSIONS", "768"))
+EMBEDDINGS_MIN_SCORE = float(os.environ.get("EMBEDDINGS_MIN_SCORE", "0.45"))
+
+# --- Cobrança (Mercado Pago, assinaturas/preapproval) ---
+MERCADOPAGO_ACCESS_TOKEN = os.environ.get("MERCADOPAGO_ACCESS_TOKEN", "")
+MERCADOPAGO_WEBHOOK_SECRET = os.environ.get("MERCADOPAGO_WEBHOOK_SECRET", "")
+MERCADOPAGO_API_BASE = os.environ.get("MERCADOPAGO_API_BASE", "https://api.mercadopago.com")
+# URL pública HTTPS do webhook (…/api/billing/mercadopago/webhook/) e página para onde o cliente volta após pagar.
+BILLING_NOTIFICATION_URL = os.environ.get("BILLING_NOTIFICATION_URL", "")
+BILLING_BACK_URL = os.environ.get("BILLING_BACK_URL", "http://localhost:5173/plano")
+# Dias de tolerância após a próxima cobrança prevista, caso uma notificação demore ou se perca.
+BILLING_GRACE_DAYS = int(os.environ.get("BILLING_GRACE_DAYS", "3"))
+
+# --- Assistente do site (chatbot público) ---
+ASSISTANT_ENABLED = env_bool("ASSISTANT_ENABLED", False)
+# Slug da empresa (tenant) dona do site: recebe os leads no CRM e fornece a base de conhecimento.
+ASSISTANT_TENANT_SLUG = os.environ.get("ASSISTANT_TENANT_SLUG", "")
+ASSISTANT_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ASSISTANT_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ASSISTANT_PROVIDER_ORDER = [p.strip() for p in os.environ.get("ASSISTANT_PROVIDER_ORDER", "anthropic,openai,gemini").split(",") if p.strip()]
+ASSISTANT_KEYS = {
+    "anthropic": os.environ.get("ANTHROPIC_API_KEY", ""),
+    "openai": os.environ.get("OPENAI_API_KEY", ""),
+    "gemini": os.environ.get("GEMINI_API_KEY", ""),
+}
+ASSISTANT_MODELS = {
+    "anthropic": os.environ.get("ASSISTANT_MODEL_ANTHROPIC", ""),
+    "openai": os.environ.get("ASSISTANT_MODEL_OPENAI", ""),
+    "gemini": os.environ.get("ASSISTANT_MODEL_GEMINI", ""),
+}
+ASSISTANT_DAILY_CALL_LIMIT = int(os.environ.get("ASSISTANT_DAILY_CALL_LIMIT", "3000"))
+ASSISTANT_COOLDOWN_AUTH = int(os.environ.get("ASSISTANT_COOLDOWN_AUTH", "600"))   # crédito/chave
+ASSISTANT_COOLDOWN_RATE = int(os.environ.get("ASSISTANT_COOLDOWN_RATE", "60"))    # limite/queda
+ASSISTANT_COOLDOWN_ERROR = int(os.environ.get("ASSISTANT_COOLDOWN_ERROR", "120"))
+
+# Chave Fernet para credenciais armazenadas (API keys dos provedores de IA).
+CREDENTIALS_ENCRYPTION_KEY = os.environ.get("CREDENTIALS_ENCRYPTION_KEY", "")
+
+WHATSAPP_APP_SECRET = os.environ.get("WHATSAPP_APP_SECRET", "")
+WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
+# Token de acesso da WhatsApp Cloud API (envio). Um único token de sistema da conta Meta da WTX; o número de cada empresa vem de WHATSAPP_TENANT_PHONE_IDS.
+WHATSAPP_ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "")
+try:
+    WHATSAPP_TENANT_PHONE_IDS = json.loads(os.environ.get("WHATSAPP_TENANT_PHONE_IDS", "{}"))
+    if not isinstance(WHATSAPP_TENANT_PHONE_IDS, dict):
+        raise ValueError("mapping must be a JSON object")
+except ValueError as exc:
+    raise RuntimeError("WHATSAPP_TENANT_PHONE_IDS deve ser um objeto JSON phone_number_id → company_id.") from exc
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SSL_REDIRECT", True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

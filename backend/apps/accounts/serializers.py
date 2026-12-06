@@ -1,0 +1,122 @@
+from django.contrib.auth import password_validation
+from django.db import transaction
+from rest_framework import serializers
+from rest_framework_simplejwt.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+from apps.billing.services import ensure_seat_available
+
+from .models import Company, Role, User
+
+
+class UserSerializer(serializers.ModelSerializer):
+    company_name = serializers.CharField(source="company.name", read_only=True, default=None)
+
+    class Meta:
+        model = User
+        fields = (
+            "id", "email", "first_name", "last_name", "role",
+            "company", "company_name", "is_platform_admin", "is_active",
+        )
+        read_only_fields = fields
+
+
+class LoginSerializer(TokenObtainPairSerializer):
+    """Login por e-mail e senha. Bloqueia usuários de empresas suspensas."""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        user = self.user
+        if user.company_id and not user.company.is_active:
+            raise AuthenticationFailed("A conta da empresa está suspensa.", "company_suspended")
+        data["user"] = UserSerializer(user).data
+        return data
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["role"] = user.role
+        token["company_id"] = user.company_id
+        return token
+
+
+class RegisterCompanySerializer(serializers.Serializer):
+    company_name = serializers.CharField(max_length=150)
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+
+    def validate_email(self, value):
+        value = value.lower()
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("Já existe uma conta com este e-mail.")
+        return value
+
+    def validate(self, attrs):
+        password_validation.validate_password(attrs["password"])
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated):
+        company = Company.objects.create(
+            name=validated["company_name"], slug=Company.unique_slug(validated["company_name"])
+        )
+        user = User.objects.create_user(
+            email=validated["email"],
+            password=validated["password"],
+            first_name=validated.get("first_name", ""),
+            last_name=validated.get("last_name", ""),
+            company=company,
+            role=Role.ADMIN,
+        )
+        return user
+
+
+class CompanyUserSerializer(serializers.ModelSerializer):
+    """Gestão de usuários pelo administrador da empresa. A empresa nunca vem do cliente."""
+
+    password = serializers.CharField(write_only=True, required=False)
+
+    class Meta:
+        model = User
+        fields = ("id", "email", "first_name", "last_name", "role", "is_active", "password")
+        read_only_fields = ("id",)
+
+    def validate_role(self, value):
+        if value not in Role.values:
+            raise serializers.ValidationError("Função inválida.")
+        return value
+
+    def validate_email(self, value):
+        value = value.lower()
+        qs = User.objects.filter(email=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Já existe uma conta com este e-mail.")
+        return value
+
+    def validate_password(self, value):
+        password_validation.validate_password(value)
+        return value
+
+    @transaction.atomic
+    def create(self, validated):
+        password = validated.pop("password", None)
+        if not password:
+            raise serializers.ValidationError({"password": "Senha é obrigatória."})
+        ensure_seat_available(validated["company"])
+        return User.objects.create_user(password=password, **validated)
+
+    @transaction.atomic
+    def update(self, instance, validated):
+        password = validated.pop("password", None)
+        if validated.get("is_active") and not instance.is_active:
+            ensure_seat_available(instance.company)
+        for attr, value in validated.items():
+            setattr(instance, attr, value)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        return instance

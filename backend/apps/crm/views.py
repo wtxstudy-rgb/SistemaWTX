@@ -1,0 +1,110 @@
+from decimal import Decimal
+
+from django.db.models import Q, Sum
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.core.audit import log_action
+from apps.core.mixins import RoleActionsMixin, TenantScopedMixin
+
+from .models import Contact, FollowUpTask, Interaction, Stage
+from .serializers import ContactSerializer, InteractionSerializer, MoveSerializer, TaskSerializer
+
+BOARD_LIMIT_PER_STAGE = 100
+
+
+class ContactViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet):
+    serializer_class = ContactSerializer
+    queryset = Contact.objects.select_related("responsible")
+    required_feature = "customers"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        params = self.request.query_params
+        if search := params.get("search", "").strip():
+            qs = qs.filter(Q(name__icontains=search) | Q(email__icontains=search) | Q(phone__icontains=search))
+        for field in ("kind", "stage", "origin", "responsible"):
+            if value := params.get(field):
+                qs = qs.filter(**{field: value})
+        return qs
+
+    def perform_create(self, serializer):
+        contact = serializer.save(company=self.request.user.company)
+        log_action("contact.created", request=self.request, target=contact)
+
+    def perform_destroy(self, instance):
+        log_action("contact.deleted", request=self.request, target=instance, name=instance.name)
+        instance.delete()
+
+    @action(detail=True, methods=["post"])
+    def move(self, request, pk=None):
+        """Move o contato de etapa no funil (usado pelo arrastar-e-soltar do Kanban)."""
+        contact = self.get_object()
+        data = MoveSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        previous = contact.stage
+        contact.move_to(data.validated_data["stage"], data.validated_data["lost_reason"])
+        log_action("contact.moved", request=request, target=contact, from_stage=previous, to_stage=contact.stage)
+        return Response(self.get_serializer(contact).data)
+
+    @action(detail=False, methods=["get"])
+    def board(self, request):
+        """Quadro Kanban: contatos agrupados por etapa, com contagem real e valor total de cada coluna."""
+        qs = self.filter_queryset(self.get_queryset())
+        columns = []
+        for value, label in Stage.choices:
+            stage_qs = qs.filter(stage=value)
+            items = stage_qs.order_by("-stage_changed_at")[:BOARD_LIMIT_PER_STAGE]
+            total = stage_qs.aggregate(total=Sum("deal_value"))["total"] or 0
+            columns.append(
+                {
+                    "stage": value,
+                    "label": label,
+                    "count": stage_qs.count(),
+                    "total_value": f"{Decimal(total):.2f}",
+                    "contacts": self.get_serializer(items, many=True).data,
+                }
+            )
+        return Response({"columns": columns, "limit_per_stage": BOARD_LIMIT_PER_STAGE})
+
+
+class InteractionViewSet(
+    RoleActionsMixin,
+    TenantScopedMixin,
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = InteractionSerializer
+    queryset = Interaction.objects.select_related("author")
+    required_feature = "customers"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if contact := self.request.query_params.get("contact"):
+            qs = qs.filter(contact_id=contact)
+        return qs
+
+    def perform_create(self, serializer):
+        serializer.save(company=self.request.user.company, author=self.request.user)
+
+
+class TaskViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet):
+    serializer_class = TaskSerializer
+    queryset = FollowUpTask.objects.select_related("contact")
+    required_feature = "customers"
+    delete_role = "staff"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        params = self.request.query_params
+        if contact := params.get("contact"):
+            qs = qs.filter(contact_id=contact)
+        if (done := params.get("done")) in ("0", "1"):
+            qs = qs.filter(done=done == "1")
+        if params.get("mine") == "1":
+            qs = qs.filter(assigned_to=self.request.user)
+        return qs

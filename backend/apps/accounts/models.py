@@ -1,0 +1,87 @@
+from django.contrib.auth.base_user import BaseUserManager
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from django.utils.text import slugify
+
+
+class Company(models.Model):
+    """Empresa-cliente (tenant). Todos os dados de negócio referenciam uma Company."""
+
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(max_length=170, unique=True)
+    is_active = models.BooleanField(default=True, help_text="Contas suspensas não conseguem autenticar nem usar a API.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "companies"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def unique_slug(cls, name):
+        base = slugify(name)[:150] or "empresa"
+        slug, n = base, 1
+        while cls.objects.filter(slug=slug).exists():
+            n += 1
+            slug = f"{base}-{n}"
+        return slug
+
+
+class Role(models.TextChoices):
+    ADMIN = "admin", "Administrador da empresa"
+    MANAGER = "manager", "Gerente"
+    STAFF = "staff", "Funcionário"
+    VIEWER = "viewer", "Visualizador"
+
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+
+    def _create(self, email, password, **extra):
+        if not email:
+            raise ValueError("E-mail é obrigatório.")
+        user = self.model(email=self.normalize_email(email).lower(), **extra)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_user(self, email, password=None, **extra):
+        extra.setdefault("is_staff", False)
+        extra.setdefault("is_superuser", False)
+        return self._create(email, password, **extra)
+
+    def create_superuser(self, email, password=None, **extra):
+        """Superadministrador da WTX: sem empresa, acesso à área de plataforma."""
+        extra.update(is_staff=True, is_superuser=True, is_platform_admin=True, company=None)
+        return self._create(email, password, **extra)
+
+
+class User(AbstractUser):
+    username = None
+    email = models.EmailField(unique=True)
+    company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.CASCADE, related_name="users")
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.STAFF)
+    is_platform_admin = models.BooleanField(
+        default=False, help_text="Superadministrador WTX. Não pertence a nenhuma empresa."
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = []
+    objects = UserManager()
+
+    class Meta:
+        ordering = ["email"]
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        self.email = (self.email or "").lower()
+        # Superadmin da plataforma nunca pertence a uma empresa; os demais precisam de uma.
+        if self.is_platform_admin:
+            self.company = None
+        super().save(*args, **kwargs)
