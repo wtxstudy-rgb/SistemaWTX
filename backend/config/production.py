@@ -37,8 +37,8 @@ except (ValueError, UnicodeEncodeError, InvalidToken) as exc:
     raise RuntimeError("CREDENTIALS_ENCRYPTION_KEY deve ser uma chave Fernet válida.") from exc
 
 AI_ALLOW_MOCK = False
-AI_RUN_INLINE = False
-CELERY_TASK_ALWAYS_EAGER = False
+AI_RUN_INLINE = True
+CELERY_TASK_ALWAYS_EAGER = True
 
 SECURE_SSL_REDIRECT = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
