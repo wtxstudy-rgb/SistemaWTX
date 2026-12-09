@@ -128,3 +128,7 @@ export const STATUS_LABEL: Record<ExecStatus, string> = {
   failed: "Falhou",
   canceled: "Interrompida",
 };
+
+/** "WTX MASTER" vira "WTX Master" na tela; o nome salvo e usado nos prompts não muda. */
+export const agentLabel = (name: string) =>
+  name.replace(/\b([A-Za-zÀ-ÿ]{2,})\b/g, (w) => (w === "WTX" || w !== w.toUpperCase() ? w : w[0] + w.slice(1).toLowerCase()));

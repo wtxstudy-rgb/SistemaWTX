@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import {
-  MODE_LABEL, STATUS_LABEL, type ActivityItem, type Agent, type AISettings, type Execution, type Provider, type Usage,
+  agentLabel, MODE_LABEL, STATUS_LABEL, type ActivityItem, type Agent, type AISettings, type Execution, type Provider, type Usage,
 } from "../aiTypes";
 import ExecutionFlow from "../components/ExecutionFlow";
 import { Badge, Empty, ErrorBanner, Field, PageHeader, Spinner } from "../components/ui";
@@ -94,11 +94,11 @@ function UsageTab() {
         <div className="h-52">
           <ResponsiveContainer>
             <BarChart data={data.daily}>
-              <CartesianGrid stroke="#232A35" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(8) + "/" + d.slice(5, 7)} stroke="#8B93A1" fontSize={11} />
-              <YAxis stroke="#8B93A1" fontSize={11} width={45} />
-              <Tooltip contentStyle={{ background: "#12161D", border: "1px solid #232A35", borderRadius: 8 }} formatter={(v: number) => [n(v), "tokens"]} />
-              <Bar dataKey="tokens" fill="#2563EB" radius={[3, 3, 0, 0]} />
+              <CartesianGrid stroke="#2A3340" vertical={false} />
+              <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(8) + "/" + d.slice(5, 7)} stroke="#8E99AB" fontSize={11} />
+              <YAxis stroke="#8E99AB" fontSize={11} width={45} />
+              <Tooltip contentStyle={{ background: "#131821", border: "1px solid #232A35", borderRadius: 8 }} formatter={(v: number) => [n(v), "tokens"]} />
+              <Bar dataKey="tokens" fill="#2F6BFF" radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -160,23 +160,23 @@ function AgentsTab({ canManage }: { canManage: boolean }) {
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-wtx-muted">
-            <tr><th className="p-3">Agente</th><th>Ativo</th><th>Colabora</th>{canManage && <><th>Provedor</th><th>Modelo</th></>}</tr>
+            <tr><th className="p-3 font-medium">Agente</th><th className="px-2 font-medium">Ativo</th><th className="px-2 font-medium">Colabora</th>{canManage && <><th className="px-2 font-medium">Provedor</th><th className="px-3 font-medium">Modelo</th></>}</tr>
           </thead>
           <tbody>
             {data.map((a) => (
               <tr key={a.code} className="border-t border-wtx-border align-top">
-                <td className="p-3"><div className="font-medium">{a.name}</div><div className="max-w-xs text-xs text-wtx-muted">{a.role}</div></td>
-                <td><input type="checkbox" checked={a.is_enabled} disabled={!canManage || saving === a.code || a.code === "master"} onChange={(e) => void patch(a.code, { is_enabled: e.target.checked })} aria-label={`${a.name} ativo`} /></td>
-                <td><input type="checkbox" checked={a.can_collaborate} disabled={!canManage || saving === a.code || a.code === "master"} onChange={(e) => void patch(a.code, { can_collaborate: e.target.checked })} aria-label={`${a.name} colabora`} /></td>
+                <td className="p-3"><div className="font-medium">{agentLabel(a.name)}</div><div className="max-w-xs text-xs text-wtx-muted">{a.role}</div></td>
+                <td className="px-2 pt-3"><input type="checkbox" checked={a.is_enabled} disabled={!canManage || saving === a.code || a.code === "master"} onChange={(e) => void patch(a.code, { is_enabled: e.target.checked })} aria-label={`${a.name} ativo`} /></td>
+                <td className="px-2 pt-3"><input type="checkbox" checked={a.can_collaborate} disabled={!canManage || saving === a.code || a.code === "master"} onChange={(e) => void patch(a.code, { can_collaborate: e.target.checked })} aria-label={`${a.name} colabora`} /></td>
                 {canManage && (
                   <>
-                    <td>
+                    <td className="px-2 py-2">
                       <select className="input !py-1.5 text-xs" value={a.provider ?? ""} onChange={(e) => void patch(a.code, { provider: e.target.value })} aria-label={`Provedor de ${a.name}`}>
                         <option value="">Automático (por prioridade)</option>
                         {providerOptions.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
                       </select>
                     </td>
-                    <td><ModelInput value={a.model ?? ""} onSave={(model) => void patch(a.code, { model })} /></td>
+                    <td className="px-3 py-2"><ModelInput value={a.model ?? ""} onSave={(model) => void patch(a.code, { model })} /></td>
                   </>
                 )}
               </tr>

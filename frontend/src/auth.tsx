@@ -17,7 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Restaura a sessão a partir do refresh token, se existir.
+  // Restaura a sessão somente enquanto os tokens em memória ainda existirem (não persiste refresh no navegador).
   useEffect(() => {
     let cancelled = false;
     (async () => {

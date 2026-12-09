@@ -1,6 +1,6 @@
 import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { MENU } from "../menu";
 import Logo from "./Logo";
@@ -12,78 +12,90 @@ const ROLE_LABEL: Record<string, string> = {
   viewer: "Visualizador",
 };
 
+function initials(email?: string) {
+  return (email ?? "?").slice(0, 2).toUpperCase();
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  const navItems = user?.is_platform_admin
-    ? [{ path: "/admin-wtx", label: "Admin WTX", icon: ShieldCheck, phase: 1 }]
-    : MENU;
+  const { pathname } = useLocation();
+  const navItems = user?.is_platform_admin ? [{ path: "/admin-wtx", label: "Admin WTX", icon: ShieldCheck }] : MENU;
+
+  // fecha o menu móvel ao trocar de página
+  useEffect(() => setOpen(false), [pathname]);
 
   const sidebar = (
-    <nav className="flex h-full flex-col">
-      <div className="px-5 py-5">
+    <nav className="flex h-full flex-col" aria-label="Menu principal">
+      <div className="px-5 pb-4 pt-5">
         <Logo />
       </div>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        {navItems.map(({ path, label, icon: Icon, phase }) => (
+        {navItems.map(({ path, label, icon: Icon }) => (
           <li key={path}>
             <NavLink
               to={path}
               end={path === "/"}
-              onClick={() => setOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                  isActive
-                    ? "bg-wtx-blue/15 text-white"
-                    : "text-wtx-muted hover:bg-wtx-raised hover:text-wtx-text"
+                `group relative flex items-center gap-3 rounded-ctl px-3 py-2 text-sm transition-colors ${
+                  isActive ? "bg-wtx-raised font-medium text-white" : "text-wtx-muted hover:bg-wtx-raised/60 hover:text-wtx-text"
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon size={18} className={isActive ? "text-wtx-blue-hover" : ""} />
+                  {/* o arco do logotipo, como marca do item ativo */}
+                  <span
+                    aria-hidden
+                    className={`absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-wtx-blue transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`}
+                  />
+                  <Icon size={18} className={isActive ? "text-wtx-blue-text" : ""} aria-hidden />
                   <span className="flex-1 truncate">{label}</span>
-                  {phase > 1 && <span className="rounded bg-wtx-raised px-1.5 py-0.5 text-[10px] text-wtx-muted">F{phase}</span>}
                 </>
               )}
             </NavLink>
           </li>
         ))}
       </ul>
-      <div className="border-t border-wtx-border p-4">
-        <div className="mb-3 min-w-0">
-          <div className="truncate text-sm font-medium">{user?.email}</div>
-          <div className="truncate text-xs text-wtx-muted">
-            {user?.is_platform_admin ? "Superadministrador WTX" : `${ROLE_LABEL[user?.role ?? ""] ?? ""} · ${user?.company_name ?? ""}`}
+      <div className="border-t border-wtx-border/70 p-3">
+        <div className="flex items-center gap-3 rounded-ctl px-2 py-2">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-wtx-raised text-xs font-semibold text-wtx-blue-text" aria-hidden>
+            {initials(user?.email)}
           </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">{user?.email}</div>
+            <div className="truncate text-xs text-wtx-muted">
+              {user?.is_platform_admin ? "Superadministrador WTX" : [ROLE_LABEL[user?.role ?? ""], user?.company_name].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          <button className="btn-ghost !p-2" onClick={() => void logout()} aria-label="Sair" title="Sair">
+            <LogOut size={16} />
+          </button>
         </div>
-        <button className="btn-ghost w-full" onClick={() => void logout()}>
-          <LogOut size={16} /> Sair
-        </button>
       </div>
     </nav>
   );
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-64 shrink-0 border-r border-wtx-border bg-wtx-surface lg:block">{sidebar}</aside>
+      <aside className="hidden w-64 shrink-0 border-r border-wtx-border/70 bg-wtx-surface lg:block">{sidebar}</aside>
 
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-wtx-border bg-wtx-surface animate-fade-in">{sidebar}</aside>
+          <aside className="absolute inset-y-0 left-0 w-72 animate-fade-in border-r border-wtx-border bg-wtx-surface">{sidebar}</aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-wtx-border bg-wtx-surface px-4 py-3 lg:hidden">
-          <button className="btn-ghost !p-2" onClick={() => setOpen((v) => !v)} aria-label="Abrir menu">
+        <header className="flex items-center gap-3 border-b border-wtx-border/70 bg-wtx-surface px-4 py-3 lg:hidden">
+          <button className="btn-ghost !p-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open}>
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
           <Logo size={28} />
         </header>
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl animate-fade-in">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:px-10 lg:py-8">
+          <div className="mx-auto max-w-[72rem]">
             <Outlet />
           </div>
         </main>

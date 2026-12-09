@@ -11,6 +11,7 @@ urlpatterns = [
     path("chat/", views.SendView.as_view(), name="ai-chat"),
     path("executions/<int:pk>/", views.ExecutionView.as_view(), name="ai-execution"),
     path("executions/<int:pk>/cancel/", views.ExecutionCancelView.as_view(), name="ai-execution-cancel"),
+    path("status/", views.StatusView.as_view(), name="ai-status"),
     path("providers/", views.ProviderListView.as_view(), name="ai-providers"),
     path("providers/<str:code>/", views.ProviderDetailView.as_view(), name="ai-provider"),
     path("providers/<str:code>/test/", views.ProviderTestView.as_view(), name="ai-provider-test"),

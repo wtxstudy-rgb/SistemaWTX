@@ -1,8 +1,7 @@
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000/api";
 
-const REFRESH_KEY = "wtx.refresh";
-
-// O token de acesso fica apenas em memória; só o refresh token persiste (renovação controlada).
+// Tokens permanecem apenas em memória. Um XSS não consegue extrair um refresh token persistido.
+let refreshToken: string | null = null;
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 
@@ -28,25 +27,18 @@ export class ApiError extends Error {
 }
 
 export function getRefreshToken() {
-  try {
-    return localStorage.getItem(REFRESH_KEY);
-  } catch {
-    return null;
-  }
+  return refreshToken;
 }
 
 export function setTokens(access: string | null, refresh?: string | null) {
   accessToken = access;
-  try {
-    if (refresh === null) localStorage.removeItem(REFRESH_KEY);
-    else if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
-  } catch {
-    /* armazenamento indisponível: a sessão vale apenas até recarregar */
-  }
+  if (refresh === null) refreshToken = null;
+  else if (refresh) refreshToken = refresh;
 }
 
 export function clearTokens() {
-  setTokens(null, null);
+  accessToken = null;
+  refreshToken = null;
 }
 
 async function tryRefresh(): Promise<boolean> {
@@ -84,7 +76,7 @@ function messageFrom(data: unknown, fallback: string): string {
 }
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
-  // Após recarregar a página só existe o refresh token: renova antes de chamar, sem passar por um 401.
+  // Renova com o refresh token mantido apenas em memória durante a sessão atual.
   const isCredentialCall = path.startsWith("/auth/login/") || path.startsWith("/auth/register/");
   if (!accessToken && !isCredentialCall && getRefreshToken()) await tryRefresh();
 

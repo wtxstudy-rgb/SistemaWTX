@@ -37,7 +37,7 @@ def test_empty_company_returns_zeros_and_null_rate_not_invented_numbers(world):
     k = data["kpis"]
     assert (k["total_customers"], k["new_leads"], k["sales"], k["appointments"]) == (0, 0, 0, 0)
     assert k["revenue"] == "0.00" and k["conversion_rate"] is None
-    assert k["support_conversations"] is None
+    assert k["support_conversations"] == 0
     assert len(data["series"]) == 30
     assert all(p["count"] == 0 for p in data["pipeline"])
     assert data["recent_activity"] == []
@@ -139,3 +139,17 @@ def test_requires_authentication(db):
     from rest_framework.test import APIClient
 
     assert APIClient().get("/api/dashboard/").status_code == 401
+
+
+def test_support_conversations_counts_only_company_conversations_with_recent_messages(world):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.phase4.models import Conversation
+
+    now = timezone.now()
+    Conversation.objects.create(company=world["user_a"].company, wa_id="5561900000001", last_message_at=now)
+    Conversation.objects.create(company=world["user_a"].company, wa_id="5561900000002", last_message_at=now - timedelta(days=60))
+    Conversation.objects.create(company=world["user_b"].company, wa_id="5561900000003", last_message_at=now)
+    assert get(world, days=30).data["kpis"]["support_conversations"] == 1

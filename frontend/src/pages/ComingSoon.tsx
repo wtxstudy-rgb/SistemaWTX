@@ -15,7 +15,7 @@ export default function ComingSoon() {
       <h1 className="text-xl font-semibold">{item.label}</h1>
       <p className="mt-2 max-w-md text-sm text-wtx-muted">{item.description}</p>
       <p className="mt-4 rounded-full border border-wtx-border px-3 py-1 text-xs text-wtx-muted">
-        Entrega prevista na Fase {item.phase} do roadmap
+        Este módulo ainda não está disponível
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Count, Prefetch, Sum
 from django.http import HttpResponse
@@ -238,6 +239,21 @@ def provider_payload(code, credential):
         "input_price_per_mtok": c.input_price_per_mtok if c else None,
         "output_price_per_mtok": c.output_price_per_mtok if c else None, "simulated": False,
     }
+
+
+class StatusView(APIView):
+    """Estado da IA para qualquer funcionário: o chat avisa antes de enviar quando não há provedor pronto.
+
+    Não revela chaves nem nomes de provedores; só se há ao menos um provedor real ativo ou o modo simulado.
+    """
+
+    permission_classes = [min_role("viewer"), HasAIAccess]
+
+    def get(self, request):
+        company = request.user.company
+        real = ProviderCredential.objects.for_company(company).filter(is_enabled=True).exclude(api_key_encrypted="").count()
+        simulated = bool(settings.AI_ALLOW_MOCK) and real == 0
+        return Response({"ready": real > 0 or simulated, "providers": real, "simulated": simulated})
 
 
 class ProviderListView(APIView):

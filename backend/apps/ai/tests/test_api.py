@@ -280,3 +280,14 @@ def test_usage_numbers_match_runs(api):
     assert u["executions"]["completed"] == 1
     assert api.get("/api/ai/usage/?days=0").status_code == 400
     assert api.get("/api/ai/usage/?days=abc").status_code == 400
+
+
+def test_status_reports_simulated_mode_for_any_member(company, api, settings):
+    settings.AI_ALLOW_MOCK = True
+    staff = make_api(company, "viewer@acme.test", Role.VIEWER)
+    assert staff.get("/api/ai/status/").data == {"ready": True, "providers": 0, "simulated": True}
+
+
+def test_status_not_ready_without_provider_and_without_mock(api, settings):
+    settings.AI_ALLOW_MOCK = False
+    assert api.get("/api/ai/status/").data == {"ready": False, "providers": 0, "simulated": False}

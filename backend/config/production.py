@@ -56,6 +56,19 @@ CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 CORS_ALLOWED_ORIGINS = [o.strip() for o in required("CORS_ALLOWED_ORIGINS").split(",") if o.strip()]
+# Recuperação de senha só é habilitada em produção com SMTP e URL frontend explícitos.
+EMAIL_HOST = required("EMAIL_HOST")
+EMAIL_HOST_USER = required("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = required("EMAIL_HOST_PASSWORD")
+DEFAULT_FROM_EMAIL = required("DEFAULT_FROM_EMAIL")
+PASSWORD_RESET_FRONTEND_URL = required("PASSWORD_RESET_FRONTEND_URL")
+if not PASSWORD_RESET_FRONTEND_URL.startswith("https://"):
+    raise RuntimeError("PASSWORD_RESET_FRONTEND_URL deve usar HTTPS.")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "0") == "1"
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise RuntimeError("EMAIL_USE_TLS e EMAIL_USE_SSL não podem estar ativos juntos.")
 MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

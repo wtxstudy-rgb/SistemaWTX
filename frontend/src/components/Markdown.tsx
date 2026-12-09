@@ -7,7 +7,7 @@ export default function Markdown({ children }: { children: string }) {
       <ReactMarkdown
         components={{
           a: ({ href, children: c }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-blue-300 underline">
+            <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-wtx-blue-text underline underline-offset-2">
               {c}
             </a>
           ),

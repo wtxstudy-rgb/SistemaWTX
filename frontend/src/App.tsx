@@ -10,6 +10,7 @@ import ComingSoon from "./pages/ComingSoon";
 import CRM from "./pages/CRM";
 import Customers from "./pages/Customers";
 import Login from "./pages/Login";
+import PasswordReset from "./pages/PasswordReset";
 import Phase4 from "./pages/Phase4";
 import Billing from "./pages/Billing";
 import Integrations from "./pages/Integrations";
@@ -39,6 +40,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/recuperar-senha" element={<PasswordReset />} />
           <Route element={<RequireAuth><Layout /></RequireAuth>}>
             <Route index element={<HomeRoute />} />
             <Route path="/configuracoes" element={<Settings />} />

@@ -1,4 +1,4 @@
-import { Check, Copy, Plug, X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../api";
 
@@ -51,8 +51,7 @@ export default function Integrations() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="flex items-center gap-2 text-sm font-medium text-wtx-blue"><Plug size={14} /> INTEGRAÇÕES</p>
-        <h1 className="mt-1 text-2xl font-semibold">Site, WhatsApp e assistente</h1>
+        <h1 className="text-[28px] font-semibold leading-tight">Site, WhatsApp e assistente</h1>
         <p className="mt-1 text-sm text-wtx-muted">Estado real de cada integração. Nada aparece como ativo sem estar configurado no servidor.</p>
       </div>
       {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}

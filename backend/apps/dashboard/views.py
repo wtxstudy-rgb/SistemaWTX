@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.core.permissions import IsAnyCompanyMember, plan_feature
 from apps.crm.models import Contact, Interaction, Kind, Stage
+from apps.phase4.models import Conversation
 from apps.scheduling.models import ACTIVE_STATUSES, Appointment, AppointmentStatus
 
 MAX_DAYS = 365
@@ -28,7 +29,7 @@ class DashboardView(APIView):
     - sales / revenue: contatos movidos para "Venda concluída" no período e a soma do valor do negócio.
     - conversion_rate: dos contatos cadastrados no período, a fração que já virou venda no funil (None sem contatos).
     - appointments: agendamentos não cancelados com início no período, até agora.
-    - support_conversations: None até o módulo de atendimento existir.
+    - support_conversations: conversas de atendimento com mensagem no período.
     """
 
     permission_classes = [IsAnyCompanyMember, plan_feature("dashboard")]
@@ -72,7 +73,7 @@ class DashboardView(APIView):
                     "appointments": in_period.count(),
                     "upcoming_appointments": upcoming.count(),
                     "conversion_rate": round(converted / created_count, 4) if created_count else None,
-                    "support_conversations": None,
+                    "support_conversations": Conversation.objects.for_company(company).filter(last_message_at__gte=start).count(),
                 },
                 "series": self._series(created, won, first_day, days, tz),
                 "pipeline": self._pipeline(contacts),

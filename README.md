@@ -90,9 +90,11 @@ frontend/            React + TS + Vite + Tailwind + Recharts; tema WTX; layout c
 
 ### Segurança já implementada
 
-JWT com access de 15 min e refresh rotativo com blacklist; senhas com hash e validadores (mín. 10 caracteres); rate limit (login/cadastro 10/min); auditoria de login, logout e gestão de usuários; criptografia Fernet para credenciais futuras (API keys de IA); nenhuma chave no frontend; usuários nunca são apagados, apenas desativados.
+JWT com access de 15 min e refresh rotativo com blacklist; refresh token mantido apenas em memória (não persiste em `localStorage`, portanto a sessão termina ao recarregar a página); senhas com Argon2id como hasher preferencial e PBKDF2 mantido para migração automática dos hashes existentes após login; validadores de senha (mín. 10 caracteres); rate limit para login/cadastro e recuperação; auditoria de logins bem-sucedidos e malsucedidos; recuperação de senha com token de uso único/expiração e revogação dos refresh tokens existentes; CSP, Permissions-Policy e cabeçalhos de segurança no Nginx; criptografia Fernet para credenciais de IA; nenhuma chave privada no frontend; usuários nunca são apagados, apenas desativados.
 
-Observação: o refresh token fica em `localStorage`. Para produção, avalie movê-lo para cookie `HttpOnly` (Fase 6).
+**Produção:** `production.py` exige SMTP e `PASSWORD_RESET_FRONTEND_URL` HTTPS para habilitar recuperação de senha. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` (ou `EMAIL_USE_SSL`, nunca ambos), `DEFAULT_FROM_EMAIL` e `PASSWORD_RESET_FRONTEND_URL` no ambiente do backend. Não coloque credenciais reais no `.env.example` ou no Git.
+
+**Sessão:** por segurança, o refresh token fica somente em memória; o usuário precisará entrar novamente se atualizar/reabrir a página.
 
 ### Endpoints
 
@@ -100,6 +102,7 @@ Observação: o refresh token fica em `localStorage`. Para produção, avalie mo
 |---|---|---|
 | POST | `/api/auth/register/` | público (cria empresa + admin + teste de 14 dias) |
 | POST | `/api/auth/login/` · `/refresh/` · `/logout/` | público / autenticado |
+| POST | `/api/auth/password-reset/` · `/password-reset/confirm/` | público, com rate limit e token de uso único |
 | GET | `/api/auth/me/` | autenticado |
 | CRUD | `/api/auth/users/` | admin da empresa (DELETE desativa) |
 | GET | `/api/core/context/` · `/api/core/health/` | membro da empresa / público |

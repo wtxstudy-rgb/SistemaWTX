@@ -1,3 +1,13 @@
+import logging
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.contrib.auth import password_validation
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+
 from rest_framework import status, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -14,6 +24,16 @@ from apps.core.permissions import IsCompanyAdmin
 from .models import User
 from .serializers import CompanyUserSerializer, LoginSerializer, RegisterCompanySerializer, UserSerializer
 
+logger = logging.getLogger("wtx.security")
+
+
+def _masked_email(value):
+    value = str(value or "").strip().lower()[:254]
+    if "@" not in value:
+        return "[inválido]"
+    local, domain = value.rsplit("@", 1)
+    return (local[:1] + "***@" + domain[:120]) if local else "***@" + domain[:120]
+
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
@@ -25,6 +45,14 @@ class LoginView(TokenObtainPairView):
         if response.status_code == 200:
             user = User.objects.filter(email=str(request.data.get("email", "")).lower()).first()
             log_action("auth.login", request=request, user=user)
+        elif response.status_code in (400, 401):
+            # Nunca registrar senha, corpo da requisição ou token. E-mail mascarado para investigação.
+            identifier = _masked_email(request.data.get("email", ""))
+            try:
+                log_action("auth.login_failed", request=request, email=identifier, status=response.status_code)
+            except Exception:
+                logger.exception("Não foi possível persistir auditoria de falha de login.")
+            logger.warning("Falha de autenticação: email=%s ip=%s", identifier, request.META.get("REMOTE_ADDR", ""))
         return response
 
 
@@ -46,6 +74,64 @@ class RegisterCompanyView(APIView):
             {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserSerializer(user).data},
             status=status.HTTP_201_CREATED,
         )
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip().lower()[:254]
+        # Resposta idêntica para contas existentes/inexistentes evita enumeração de usuários.
+        user = User.objects.filter(email=email, is_active=True).first() if email else None
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            base = getattr(settings, "PASSWORD_RESET_FRONTEND_URL", "").rstrip("/")
+            if base:
+                link = f"{base}#uid={uid}&token={token}"
+                try:
+                    send_mail(
+                        "Redefinição de senha — WTX Intelligence",
+                        f"Recebemos uma solicitação para redefinir sua senha. Acesse este link para criar uma nova senha (uso único):\n\n{link}\n\nSe não foi você, ignore esta mensagem.",
+                        settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False,
+                    )
+                except Exception:
+                    logger.exception("Falha ao enviar e-mail de recuperação de senha.")
+        return Response({"detail": "Se o e-mail estiver cadastrado, você receberá instruções para redefinir a senha."}, status=200)
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        uid = str(request.data.get("uid", ""))
+        token = str(request.data.get("token", ""))
+        password = request.data.get("password", "")
+        if not isinstance(password, str):
+            return Response({"password": ["Informe uma senha válida."]}, status=400)
+        try:
+            user_id = force_str(urlsafe_base64_decode(uid))
+            user = User.objects.get(pk=user_id, is_active=True)
+        except (TypeError, ValueError, OverflowError, UnicodeDecodeError, User.DoesNotExist):
+            user = None
+        if not user or not default_token_generator.check_token(user, token):
+            return Response({"detail": "Link inválido ou expirado. Solicite uma nova recuperação."}, status=400)
+        try:
+            password_validation.validate_password(password, user=user)
+        except ValidationError as exc:
+            return Response({"password": list(exc.messages)}, status=400)
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        # Revoga todas as sessões renováveis anteriores após a troca de senha.
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+        for outstanding in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=outstanding)
+        log_action("auth.password_reset", user=user, company=user.company)
+        return Response({"detail": "Senha redefinida com sucesso. Faça login novamente."}, status=200)
 
 
 class LogoutView(APIView):

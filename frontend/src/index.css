@@ -1,3 +1,5 @@
+@import "@fontsource-variable/onest";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,34 +11,67 @@
     height: 100%;
   }
   body {
-    @apply bg-wtx-bg font-sans text-wtx-text antialiased;
+    @apply bg-wtx-bg font-sans text-[14px] leading-relaxed text-wtx-text antialiased;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
   }
   ::selection {
-    background: rgba(37, 99, 235, 0.45);
+    background: rgba(47, 107, 255, 0.45);
   }
   :focus-visible {
-    @apply outline-none ring-2 ring-wtx-blue/70 ring-offset-2 ring-offset-wtx-bg;
+    @apply outline-none ring-2 ring-wtx-blue-hover ring-offset-2 ring-offset-wtx-bg;
+  }
+  /* seletores nativos herdam o tema escuro */
+  select,
+  input {
+    color-scheme: dark;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: #2f6bff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
+  /* Painel: separa por tom, não por sombra. A borda é fina e só marca o limite. */
   .card {
-    @apply rounded-xl border border-wtx-border bg-wtx-surface;
+    @apply rounded-panel border border-wtx-border/70 bg-wtx-surface;
   }
   .input {
-    @apply w-full rounded-lg border border-wtx-border bg-wtx-bg px-3 py-2.5 text-sm text-wtx-text placeholder:text-wtx-muted/60 transition-colors focus:border-wtx-blue;
+    @apply w-full rounded-ctl border border-wtx-border bg-wtx-bg px-3 py-2.5 text-sm text-wtx-text placeholder:text-wtx-muted/70 transition-colors hover:border-wtx-muted/50 focus:border-wtx-blue;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-wtx-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-wtx-blue-hover disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-ctl bg-wtx-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-wtx-blue-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-ctl border border-wtx-border bg-wtx-raised px-4 py-2.5 text-sm font-medium text-wtx-text transition-colors hover:border-wtx-muted/60 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-wtx-muted transition-colors hover:bg-wtx-raised hover:text-wtx-text;
+    @apply inline-flex items-center gap-2 rounded-ctl px-3 py-2 text-sm text-wtx-muted transition-colors hover:bg-wtx-raised hover:text-wtx-text disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* Linha de dados: hairline que agrupa, usada em vez de cartões repetidos */
+  .ledger > * + * {
+    @apply border-t border-wtx-border/70;
   }
 }
 
 @layer components {
   .md {
-    @apply text-sm leading-relaxed text-wtx-text;
+    @apply text-[14px] leading-7 text-wtx-text;
   }
   .md > * + * {
     @apply mt-3;
@@ -59,10 +94,10 @@
     @apply list-decimal space-y-1 pl-5;
   }
   .md code {
-    @apply rounded bg-wtx-raised px-1 py-0.5 text-[12px];
+    @apply rounded bg-wtx-raised px-1 py-0.5 font-mono text-[12px];
   }
   .md pre {
-    @apply overflow-x-auto rounded-lg border border-wtx-border bg-wtx-bg p-3;
+    @apply overflow-x-auto rounded-ctl border border-wtx-border bg-wtx-bg p-3;
   }
   .md pre code {
     @apply bg-transparent p-0;

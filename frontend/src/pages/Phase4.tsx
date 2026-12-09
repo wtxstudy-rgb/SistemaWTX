@@ -120,7 +120,7 @@ export default function Phase4() {
   const card = "rounded-xl border border-wtx-border bg-wtx-surface p-5";
   const textField = "input";
   return <div className="space-y-6">
-    <div><p className="text-sm font-medium text-wtx-blue">FASE 4 · MÓDULOS AVANÇADOS</p><h1 className="mt-1 text-2xl font-semibold">{titleText}</h1><p className="mt-1 text-sm text-wtx-muted">Dados isolados por empresa. Recursos disponíveis dependem do plano e das integrações configuradas.</p></div>
+    <div><h1 className="text-[28px] font-semibold leading-tight">{titleText}</h1><p className="mt-1.5 text-sm text-wtx-muted">Dados isolados por empresa. Recursos disponíveis dependem do plano e das integrações configuradas.</p></div>
     {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{notice}<button className="ml-3 underline" onClick={() => setNotice("")}>Fechar</button></div>}
 

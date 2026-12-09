@@ -19,6 +19,9 @@
     accent: (script && script.getAttribute('data-accent')) || '#2f6bff',
     title: (script && script.getAttribute('data-title')) || 'Assistente WTX',
   };
+  // Valores de configuração são dados não confiáveis: nunca inserir texto de título em HTML/CSS.
+  CFG.accent = /^#[0-9a-fA-F]{6}$/.test(CFG.accent) ? CFG.accent : '#2f6bff';
+  CFG.title = String(CFG.title).slice(0, 80);
   var STORE = 'wtx-chat-v1';
   var MAX_LOOPS = 4;
 
@@ -232,8 +235,8 @@
     '@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}' +
     '</style>' +
     '<button class="fab" aria-label="Abrir chat com o Assistente WTX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>' +
-    '<section class="panel" role="dialog" aria-label="' + CFG.title + '">' +
-    '<div class="head"><span class="dot"></span><b>' + CFG.title + '<small>Tire dúvidas e eu levo você até o que precisa</small></b><button class="x" aria-label="Fechar">×</button></div>' +
+    '<section class="panel" role="dialog" aria-label="Assistente WTX">' +
+    '<div class="head"><span class="dot"></span><b class="head-title"><span class="head-title-text"></span><small>Tire dúvidas e eu levo você até o que precisa</small></b><button class="x" aria-label="Fechar">×</button></div>' +
     '<div class="log" aria-live="polite"></div>' +
     '<form autocomplete="off"><input type="text" maxlength="500" placeholder="Escreva sua dúvida…" aria-label="Mensagem"><button class="send" type="submit">Enviar</button></form>' +
     '<div class="foot">Respostas geradas por IA podem conter imprecisões. Um especialista confirma detalhes.</div>' +
@@ -241,6 +244,8 @@
   document.body.appendChild(host);
 
   var fab = $('.fab', root), panel = $('.panel', root), log = $('.log', root), form = $('form', root), input = $('input', root), sendBtn = $('.send', root);
+  $('.head-title-text', root).textContent = CFG.title;
+  panel.setAttribute('aria-label', CFG.title);
 
   function scrollLog() { log.scrollTop = log.scrollHeight; }
   function bubble(text, who) {
