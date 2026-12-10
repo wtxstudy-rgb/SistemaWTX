@@ -224,3 +224,18 @@ class TestPlanGating:
         company = make_company("Starter", plan="starter")
         user = make_user(company, "x@x.com")
         assert client_for(user).get("/api/crm/contacts/").status_code == 200
+
+
+# ---- Revisão de segurança (/seguro): filtro não numérico não pode dar 500 ----
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["/api/crm/contacts/?responsible=abc", "/api/crm/interactions/?contact=abc", "/api/crm/tasks/?contact=abc"])
+def test_filtro_nao_numerico_devolve_400(url):
+    from rest_framework.test import APIClient
+    from apps.accounts.models import Company, User
+
+    company = Company.objects.create(name="F", slug="f")
+    user = User.objects.create_user(email="f@a.com", password="Senha-Forte-12345", company=company, role="admin")
+    from apps.billing.services import start_trial
+    start_trial(company)
+    c = APIClient(raise_request_exception=False); c.force_authenticate(user)
+    assert c.get(url).status_code == 400

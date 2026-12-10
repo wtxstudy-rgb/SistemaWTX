@@ -1,13 +1,26 @@
+import ipaddress
+
+from rest_framework.throttling import BaseThrottle
+
 from .models import AuditLog
 
 
 def client_ip(request):
+    """IP do cliente pela mesma regra do limite de requisições do DRF (respeita NUM_PROXIES).
+
+    Nunca confia no primeiro item de X-Forwarded-For: quem controla esse item é o cliente.
+    """
     if request is None:
         return None
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    ident = BaseThrottle().get_ident(request)
+    try:
+        return str(ipaddress.ip_address((ident or "").strip()))
+    except ValueError:
+        remote = request.META.get("REMOTE_ADDR")
+        try:
+            return str(ipaddress.ip_address(remote)) if remote else None
+        except ValueError:
+            return None
 
 
 def log_action(action, *, request=None, user=None, company=None, target=None, **metadata):

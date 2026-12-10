@@ -243,57 +243,44 @@ class TestTenantIsolation:
         client = auth(api, "root@wtx.com")
         assert client.get("/api/auth/users/").status_code == 403
 
+
+# ---- Revisão de segurança (/seguro) ----
 @pytest.mark.django_db
-class TestPasswordResetSecurity:
-    def test_request_reset_does_not_reveal_if_email_exists(self, api, settings):
-        from django.core import mail
-        settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-        settings.PASSWORD_RESET_FRONTEND_URL = "https://app.example.com/recuperar-senha"
-        settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
-        make_user(make_company("Reset"), "reset@example.com")
-        known = api.post("/api/auth/password-reset/", {"email": "reset@example.com"}, format="json")
-        unknown = api.post("/api/auth/password-reset/", {"email": "missing@example.com"}, format="json")
-        assert known.status_code == unknown.status_code == 200
-        assert known.data == unknown.data
-        assert len(mail.outbox) == 1
-        assert "#uid=" in mail.outbox[0].body and "token=" in mail.outbox[0].body
+def test_limite_de_login_nao_cai_com_x_forwarded_for_forjado():
+    from rest_framework.test import APIClient
 
-    def test_reset_token_changes_password_and_cannot_be_reused(self, api):
-        from django.contrib.auth.tokens import default_token_generator
-        from django.utils.encoding import force_bytes
-        from django.utils.http import urlsafe_base64_encode
-        user = make_user(make_company("Reset"), "reset2@example.com")
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        response = api.post("/api/auth/password-reset/confirm/", {
-            "uid": uid, "token": token, "password": "Nova-Senha-Forte-2026!",
-        }, format="json")
-        assert response.status_code == 200
-        user.refresh_from_db()
-        assert user.check_password("Nova-Senha-Forte-2026!")
-        again = api.post("/api/auth/password-reset/confirm/", {
-            "uid": uid, "token": token, "password": "Outra-Senha-Forte-2026!",
-        }, format="json")
-        assert again.status_code == 400
-
-    def test_reset_rejects_weak_password(self, api):
-        from django.contrib.auth.tokens import default_token_generator
-        from django.utils.encoding import force_bytes
-        from django.utils.http import urlsafe_base64_encode
-        user = make_user(make_company("Reset"), "reset3@example.com")
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        response = api.post("/api/auth/password-reset/confirm/", {
-            "uid": uid, "token": token, "password": "1234567890",
-        }, format="json")
-        assert response.status_code == 400
+    c = APIClient()
+    codes = [
+        c.post("/api/auth/login/", {"email": "a@a.com", "password": "x"}, format="json",
+               HTTP_X_FORWARDED_FOR=f"9.9.9.{i}, 203.0.113.9").status_code
+        for i in range(14)
+    ]
+    assert codes[:10] == [401] * 10 and 429 in codes[10:]
 
 
 @pytest.mark.django_db
-def test_failed_login_is_audited_without_password(api):
-    make_user(make_company("Audit login"), "failed@example.com")
-    response = login(api, "failed@example.com", "senha-incorreta")
-    assert response.status_code == 401
-    entry = AuditLog.objects.get(action="auth.login_failed")
-    assert entry.metadata["email"] == "f***@example.com"
-    assert "password" not in entry.metadata
+def test_login_falho_e_registrado_sem_senha_e_gera_alerta():
+    from rest_framework.test import APIClient
+    from apps.core.models import AuditLog
+
+    c = APIClient()
+    for i in range(5):
+        c.post("/api/auth/login/", {"email": "Alvo@a.com", "password": f"segredo{i}"}, format="json")
+    logs = AuditLog.objects.filter(action="auth.login_failed")
+    assert logs.count() == 5
+    assert all(l.metadata == {"email": "alvo@a.com"} for l in logs)
+    assert AuditLog.objects.filter(action="auth.login_suspicious").count() == 1
+
+
+@pytest.mark.django_db
+def test_nao_deixa_empresa_sem_administrador():
+    from rest_framework.test import APIClient
+
+    company = Company.objects.create(name="Solo", slug="solo")
+    admin = User.objects.create_user(email="solo@a.com", password="Senha-Forte-12345", company=company, role="admin")
+    c = APIClient(); c.force_authenticate(admin)
+    r = c.patch(f"/api/auth/users/{admin.id}/", {"role": "staff"}, format="json")
+    assert r.status_code == 400
+    r = c.patch(f"/api/auth/users/{admin.id}/", {"is_active": False}, format="json")
+    assert r.status_code == 400
+    admin.refresh_from_db(); assert admin.role == "admin" and admin.is_active

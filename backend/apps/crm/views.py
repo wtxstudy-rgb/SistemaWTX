@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.core.audit import log_action
 from apps.core.mixins import RoleActionsMixin, TenantScopedMixin
+from apps.core.params import int_param
 
 from .models import Contact, FollowUpTask, Interaction, Stage
 from .serializers import ContactSerializer, InteractionSerializer, MoveSerializer, TaskSerializer
@@ -24,9 +25,11 @@ class ContactViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet)
         params = self.request.query_params
         if search := params.get("search", "").strip():
             qs = qs.filter(Q(name__icontains=search) | Q(email__icontains=search) | Q(phone__icontains=search))
-        for field in ("kind", "stage", "origin", "responsible"):
+        for field in ("kind", "stage", "origin"):
             if value := params.get(field):
                 qs = qs.filter(**{field: value})
+        if (responsible := int_param(params, "responsible")) is not None:
+            qs = qs.filter(responsible_id=responsible)
         return qs
 
     def perform_create(self, serializer):
@@ -84,7 +87,7 @@ class InteractionViewSet(
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if contact := self.request.query_params.get("contact"):
+        if (contact := int_param(self.request.query_params, "contact")) is not None:
             qs = qs.filter(contact_id=contact)
         return qs
 
@@ -101,7 +104,7 @@ class TaskViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
-        if contact := params.get("contact"):
+        if (contact := int_param(params, "contact")) is not None:
             qs = qs.filter(contact_id=contact)
         if (done := params.get("done")) in ("0", "1"):
             qs = qs.filter(done=done == "1")

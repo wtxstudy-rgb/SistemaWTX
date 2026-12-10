@@ -112,6 +112,19 @@ class CompanyUserSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated):
         password = validated.pop("password", None)
+        loses_admin = instance.role == Role.ADMIN and instance.is_active and (
+            validated.get("role", instance.role) != Role.ADMIN or validated.get("is_active", True) is False
+        )
+        if loses_admin:
+            # Trava as linhas dos administradores da empresa para duas alterações simultâneas não zerarem a lista.
+            others = list(
+                User.objects.select_for_update()
+                .filter(company=instance.company, role=Role.ADMIN, is_active=True)
+                .exclude(pk=instance.pk)
+                .values_list("pk", flat=True)
+            )
+            if not others:
+                raise serializers.ValidationError("A empresa precisa de ao menos um administrador ativo.")
         if validated.get("is_active") and not instance.is_active:
             ensure_seat_available(instance.company)
         for attr, value in validated.items():
