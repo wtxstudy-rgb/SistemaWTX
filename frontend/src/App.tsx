@@ -19,6 +19,7 @@ const Overview = lazy(() => import("./pages/Overview"));
 const AIChat = lazy(() => import("./pages/AIChat"));
 const AIControl = lazy(() => import("./pages/AIControl"));
 import Settings from "./pages/Settings";
+const SitePage = lazy(() => import("./pages/Site"));
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
@@ -54,6 +55,7 @@ export default function App() {
             <Route path="/bi" element={<Phase4 />} />
             <Route path="/conhecimento" element={<Phase4 />} />
             <Route path="/integracoes" element={<Integrations />} />
+            <Route path="/meu-site" element={<Suspense fallback={<Spinner />}><SitePage /></Suspense>} />
             <Route path="/plano" element={<Billing />} />
             <Route path="/admin-wtx" element={<PlatformBilling />} />
             {MENU.filter((m) => m.phase > 1 && !["/atendimento", "/automacoes", "/bi", "/conhecimento", "/plano", "/integracoes"].includes(m.path)).map((m) => (

@@ -85,6 +85,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile.prod
+      args:
+        SITES_BASE_DOMAIN: ${SITES_BASE_DOMAIN:-sites.invalid}
     image: ${FRONTEND_IMAGE:-wtx-intelligence-frontend:local}
     restart: unless-stopped
     ports:

@@ -39,3 +39,22 @@ def test_wrong_key_fails_to_decrypt():
 def test_for_company_none_returns_empty():
     # Sem empresa no contexto, nunca devolve dados.
     assert list(TenantQuerySet(model=Company).for_company(None)) == []
+
+
+# ---- Revisão de segurança (/seguro): IP real, filtros numéricos ----
+import pytest as _pytest
+from django.test import RequestFactory
+
+
+def test_client_ip_ignora_primeiro_item_forjado(settings):
+    from apps.core.audit import client_ip
+
+    req = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.9", REMOTE_ADDR="10.0.0.2")
+    assert client_ip(req) == "203.0.113.9"  # NUM_PROXIES=1: vale o último item, o que o nginx acrescentou
+
+
+def test_client_ip_valor_invalido_cai_para_remote_addr():
+    from apps.core.audit import client_ip
+
+    req = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="nao-e-ip", REMOTE_ADDR="10.0.0.2")
+    assert client_ip(req) == "10.0.0.2"

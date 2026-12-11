@@ -6,9 +6,12 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
+# Domínio dos sites publicados pelos clientes (<empresa>.dominio). Os pontos viram [.] para a expressão regular do nginx.
+ARG SITES_BASE_DOMAIN=sites.invalid
+RUN sed "s|SITES_BASE_REGEX|$(printf '%s' "$SITES_BASE_DOMAIN" | sed 's/\./[.]/g')|" nginx.prod.conf > /tmp/nginx.conf
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
-COPY nginx.prod.conf /etc/nginx/nginx.conf
+COPY --from=build /tmp/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]

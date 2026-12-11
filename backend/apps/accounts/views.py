@@ -1,14 +1,16 @@
+import hashlib
 import logging
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.contrib.auth import password_validation
 from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
-
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status, viewsets
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -17,14 +19,15 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from apps.core.audit import log_action
+from apps.core.audit import client_ip, log_action
 from apps.billing.services import start_trial
 from apps.core.permissions import IsCompanyAdmin
 
 from .models import User
 from .serializers import CompanyUserSerializer, LoginSerializer, RegisterCompanySerializer, UserSerializer
 
-logger = logging.getLogger("wtx.security")
+
+security_log = logging.getLogger("wtx.security")
 
 
 def _masked_email(value):
@@ -41,19 +44,33 @@ class LoginView(TokenObtainPairView):
     throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+        try:
+            response = super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            self._register_failure(request)
+            raise
         if response.status_code == 200:
             user = User.objects.filter(email=str(request.data.get("email", "")).lower()).first()
             log_action("auth.login", request=request, user=user)
-        elif response.status_code in (400, 401):
-            # Nunca registrar senha, corpo da requisição ou token. E-mail mascarado para investigação.
-            identifier = _masked_email(request.data.get("email", ""))
-            try:
-                log_action("auth.login_failed", request=request, email=identifier, status=response.status_code)
-            except Exception:
-                logger.exception("Não foi possível persistir auditoria de falha de login.")
-            logger.warning("Falha de autenticação: email=%s ip=%s", identifier, request.META.get("REMOTE_ADDR", ""))
         return response
+
+    FAILURE_ALERT_THRESHOLD = 5   # falhas seguidas no mesmo e-mail...
+    FAILURE_WINDOW_SECONDS = 900  # ...dentro de 15 minutos geram alerta
+
+    def _register_failure(self, request):
+        """Registra a tentativa errada (e-mail mascarado e IP, nunca a senha) e alerta quando se repete."""
+        email = str(request.data.get("email", "")).strip().lower()[:254]
+        shown = _masked_email(email)
+        log_action("auth.login_failed", request=request, email=shown)
+        key = "login_fail:" + hashlib.sha256(email.encode()).hexdigest()[:32]
+        cache.add(key, 0, self.FAILURE_WINDOW_SECONDS)
+        try:
+            count = cache.incr(key)
+        except ValueError:
+            return
+        if count == self.FAILURE_ALERT_THRESHOLD:
+            log_action("auth.login_suspicious", request=request, email=shown, failures=count)
+            security_log.warning("ALERTA login suspeito: %s falhas seguidas para %s (ip %s)", count, shown, client_ip(request))
 
 
 class RegisterCompanyView(APIView):
@@ -98,7 +115,7 @@ class PasswordResetRequestView(APIView):
                         settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False,
                     )
                 except Exception:
-                    logger.exception("Falha ao enviar e-mail de recuperação de senha.")
+                    security_log.exception("Falha ao enviar e-mail de recuperação de senha.")
         return Response({"detail": "Se o e-mail estiver cadastrado, você receberá instruções para redefinir a senha."}, status=200)
 
 

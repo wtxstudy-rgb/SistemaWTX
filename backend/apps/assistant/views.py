@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.audit import client_ip
 from apps.core.permissions import MinRole
 
 from . import llm, tools
@@ -110,7 +111,7 @@ class ChatView(APIView):
         if isinstance(page, dict) and page.get("section") in SECTION_IDS:
             system.append({"type": "text", "text": f'Contexto: o visitante está vendo a seção "{page["section"]}".'})
 
-        ctx = {"ip": request.META.get("REMOTE_ADDR", "unknown")}
+        ctx = {"ip": client_ip(request) or "unknown"}
         prefix = []
         try:
             for _ in range(MAX_SERVER_LOOPS):

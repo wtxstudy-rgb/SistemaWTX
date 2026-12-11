@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.conf import settings
 from django.urls import include, path
 
 urlpatterns = [
@@ -12,4 +13,8 @@ urlpatterns = [
     path("api/ai/", include("apps.ai.urls")),
     path("api/phase4/", include("apps.phase4.urls")),
     path("api/assistant/", include("apps.assistant.urls")),
+    path("api/sites/", include("apps.sites.urls")),
 ]
+
+if getattr(settings, "SITES_PATH_ROUTES", False):
+    urlpatterns += [path("", include("apps.sites.public_urls"))]
