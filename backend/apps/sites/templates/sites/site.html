@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ business.name }}{% if business.tagline %} | {{ business.tagline }}{% endif %}</title>
+{% if description %}<meta name="description" content="{{ description }}">{% endif %}
+<meta name="robots" content="{% if preview %}noindex{% else %}index,follow{% endif %}">
+<style>
+:root{--bg:{{ theme.bg }};--surface:{{ theme.surface }};--text:{{ theme.text }};--muted:{{ theme.muted }};--line:{{ theme.line }};--accent:{{ accent }};--on-accent:{{ accent_text }};--font:{{ theme.font|safe }};--display:{{ theme.display|safe }}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 var(--font);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:64px}
+.brand{font:700 18px/1.2 var(--display);text-decoration:none;letter-spacing:-.01em}
+nav ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+nav a{text-decoration:none;color:var(--muted);font-size:15px}
+nav a:hover{color:var(--text)}
+section{padding:72px 0}
+section+section{border-top:1px solid var(--line)}
+h1,h2,h3{font-family:var(--display);line-height:1.15;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(34px,6vw,60px);max-width:16ch}
+h2{font-size:clamp(26px,3.6vw,36px);margin-bottom:28px}
+h3{font-size:19px;letter-spacing:-.01em}
+p{margin:0}
+.muted{color:var(--muted)}
+.hero{padding:88px 0 80px}
+.hero .sub{font-size:clamp(18px,2.2vw,21px);color:var(--muted);max-width:52ch;margin-top:20px}
+.hero .btn{margin-top:32px}
+{% if theme.hero_align == "center" %}.hero{text-align:center}.hero h1,.hero .sub{margin-left:auto;margin-right:auto}{% endif %}
+.btn{display:inline-block;background:var(--accent);color:var(--on-accent);font:600 16px/1 var(--font);padding:15px 24px;border-radius:10px;text-decoration:none;border:0;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.prose{max-width:62ch;white-space:pre-line}
+.rows{list-style:none;margin:0;padding:0;max-width:760px}
+.rows li{display:flex;justify-content:space-between;gap:24px;padding:20px 0;border-top:1px solid var(--line)}
+.rows li:last-child{border-bottom:1px solid var(--line)}
+.rows p{color:var(--muted);margin-top:4px;max-width:52ch}
+.price{font-weight:700;white-space:nowrap;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;list-style:none;margin:0;padding:0}
+.grid li{background:var(--surface);border-radius:14px;padding:24px}
+.grid p{color:var(--muted);margin-top:8px}
+blockquote{margin:0;background:var(--surface);border-radius:14px;padding:24px}
+blockquote footer{margin-top:14px;font-weight:600;font-size:15px}
+details{border-top:1px solid var(--line);padding:18px 0;max-width:760px}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style-position:outside}
+details p{color:var(--muted);margin-top:10px}
+.contact{display:grid;gap:40px;grid-template-columns:1fr}
+@media(min-width:820px){.contact.has-form{grid-template-columns:1fr 1.1fr}}
+.info{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:12px}
+.info b{display:block;font-size:13px;color:var(--muted);font-weight:600}
+form{display:grid;gap:14px;background:var(--surface);padding:24px;border-radius:14px}
+label{display:grid;gap:6px;font-size:14px;font-weight:600}
+input,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;width:100%}
+textarea{min-height:110px;resize:vertical}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.notice{padding:14px 16px;border-radius:10px;font-weight:600}
+.notice.ok{background:color-mix(in srgb,var(--accent) 16%,var(--bg));border:1px solid var(--accent)}
+.notice.err{background:#FDECEA;color:#8A1C14;border:1px solid #E7A39D}
+footer.end{padding:32px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media(max-width:640px){nav{display:none}section{padding:56px 0}.hero{padding:56px 0}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="#">{{ business.name }}</a>
+{% if nav %}<nav aria-label="Seções do site"><ul>{% for n in nav %}<li><a href="#{{ n.id }}">{{ n.label }}</a></li>{% endfor %}</ul></nav>{% endif %}
+</div></header>
+<main>
+{% for s in sections %}
+{% if s.type == "hero" %}
+<section class="hero" id="{{ s.id }}"><div class="wrap">
+<h1>{{ s.headline|default:business.name }}</h1>
+{% if s.subheadline %}<p class="sub">{{ s.subheadline }}</p>{% endif %}
+{% if s.cta_label and s.cta_href %}<a class="btn" href="{{ s.cta_href }}">{{ s.cta_label }}</a>{% endif %}
+</div></section>
+{% elif s.type == "about" %}
+<section id="{{ s.id }}"><div class="wrap">
+{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+<p class="prose">{{ s.text }}</p>
+</div></section>
+{% elif s.type == "services" %}
+<section id="{{ s.id }}"><div class="wrap">
+{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+<ul class="rows">{% for i in s.items %}<li><div><h3>{{ i.name }}</h3>{% if i.description %}<p>{{ i.description }}</p>{% endif %}</div>{% if i.price %}<span class="price">{{ i.price }}</span>{% endif %}</li>{% endfor %}</ul>
+</div></section>
+{% elif s.type == "benefits" %}
+<section id="{{ s.id }}"><div class="wrap">
+{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+<ul class="grid">{% for i in s.items %}<li><h3>{{ i.title }}</h3>{% if i.text %}<p>{{ i.text }}</p>{% endif %}</li>{% endfor %}</ul>
+</div></section>
+{% elif s.type == "testimonials" %}
+<section id="{{ s.id }}"><div class="wrap">
+{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+<div class="grid">{% for i in s.items %}<blockquote><p>{{ i.text }}</p><footer>{{ i.name }}</footer></blockquote>{% endfor %}</div>
+</div></section>
+{% elif s.type == "faq" %}
+<section id="{{ s.id }}"><div class="wrap">
+{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+{% for i in s.items %}<details><summary>{{ i.question }}</summary><p>{{ i.answer }}</p></details>{% endfor %}
+</div></section>
+{% elif s.type == "contact" %}
+<section id="contato"><div class="wrap">
+<div class="contact{% if s.show_form %} has-form{% endif %}">
+<div>
+{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+{% if s.text %}<p class="prose">{{ s.text }}</p>{% endif %}
+<ul class="info">
+{% if business.whatsapp %}<li><b>WhatsApp</b>{% if links.whatsapp %}<a href="{{ links.whatsapp }}">{{ business.whatsapp }}</a>{% endif %}</li>{% endif %}
+{% if business.phone %}<li><b>Telefone</b><a href="{{ links.phone }}">{{ business.phone }}</a></li>{% endif %}
+{% if business.email %}<li><b>E-mail</b><a href="{{ links.email }}">{{ business.email }}</a></li>{% endif %}
+{% if business.address %}<li><b>Endereço</b>{{ business.address }}</li>{% endif %}
+{% if business.hours %}<li><b>Horário</b>{{ business.hours }}</li>{% endif %}
+</ul>
+</div>
+{% if s.show_form %}
+<form method="post" action="{{ form_action }}" aria-label="Enviar mensagem">
+{% if sent %}<div class="notice ok" role="status">Mensagem enviada. Entraremos em contato em breve.</div>{% endif %}
+{% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
+<label>Seu nome<input name="name" required maxlength="120" autocomplete="name"></label>
+<label>Telefone ou WhatsApp<input name="phone" maxlength="30" inputmode="tel" autocomplete="tel"></label>
+<label>E-mail<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+<label>Mensagem<textarea name="message" maxlength="1000"></textarea></label>
+<div class="hp" aria-hidden="true"><label>Não preencha<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<button class="btn" type="submit"{% if preview %} disabled{% endif %}>Enviar mensagem</button>
+</form>
+{% endif %}
+</div>
+</div></section>
+{% endif %}
+{% endfor %}
+</main>
+<footer class="end"><div class="wrap">&copy; {% now "Y" %} {{ business.name }}</div></footer>
+</body>
+</html>

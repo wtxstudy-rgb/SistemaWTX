@@ -23,6 +23,15 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
 
+# --- Sites dos clientes ---
+# Domínio base dos sites publicados: o site da empresa fica em <endereço>.<SITES_BASE_DOMAIN>. Vazio = publicação desligada.
+SITES_BASE_DOMAIN = os.environ.get("SITES_BASE_DOMAIN", "").strip().lower().lstrip(".")
+SITES_PUBLIC_URL_TEMPLATE = os.environ.get("SITES_PUBLIC_URL_TEMPLATE", "https://{sub}.{base}")
+# Rotas /s/<endereço>/ para testar localmente sem DNS. Só ligam por padrão com DJANGO_DEBUG=1.
+SITES_PATH_ROUTES = env_bool("SITES_PATH_ROUTES", DEBUG)
+if SITES_BASE_DOMAIN:
+    ALLOWED_HOSTS.append("." + SITES_BASE_DOMAIN)
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -42,11 +51,13 @@ INSTALLED_APPS = [
     "apps.ai",
     "apps.phase4",
     "apps.assistant",
+    "apps.sites",
 ]
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "apps.sites.middleware.SiteHostMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -108,7 +119,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o]
 
+# Quantos proxies confiáveis ficam entre o cliente e o Django (nginx do compose = 1; com proxy TLS na frente = 2).
+# O DRF usa isso para achar o IP real em X-Forwarded-For. Sem isso, o cliente forja o cabeçalho e burla o limite de requisições.
+DRF_NUM_PROXIES = int(os.environ.get("DRF_NUM_PROXIES", "1"))
+
 REST_FRAMEWORK = {
+    "NUM_PROXIES": DRF_NUM_PROXIES,
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_THROTTLE_CLASSES": (

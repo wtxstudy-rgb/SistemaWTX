@@ -1,0 +1,133 @@
+"""Conteúdo inicial do site: modelo pronto (sem IA) e geração com IA, sempre validada pelo esquema."""
+import json
+import re
+from decimal import Decimal
+
+from django.utils import timezone
+
+from .schema import clean_content
+
+
+class GenerationUnavailable(Exception):
+    """A IA não pôde gerar o site agora. A mensagem é segura para mostrar ao cliente."""
+
+
+def default_content(name, description="", business=None):
+    business = {**{"name": name, "tagline": "", "phone": "", "whatsapp": "", "email": "", "address": "", "hours": ""}, **(business or {})}
+    about = description.strip() or f"A {name} atende você com cuidado e clareza do primeiro contato ao pós-atendimento. Conte aqui, em poucas linhas, sua história e o que torna o seu trabalho diferente."
+    return clean_content(
+        {
+            "business": business,
+            "sections": [
+                {"type": "hero", "headline": name, "subheadline": business["tagline"] or "Fale com a gente e receba um retorno rápido.", "cta_label": "Falar com a equipe", "cta_target": "contact"},
+                {"type": "about", "title": "Quem somos", "text": about[:1500]},
+                {
+                    "type": "services",
+                    "title": "O que fazemos",
+                    "items": [
+                        {"name": "Atendimento principal", "description": "Descreva em uma frase o serviço que mais clientes procuram.", "price": ""},
+                        {"name": "Serviço complementar", "description": "Explique o que está incluído e para quem é indicado.", "price": ""},
+                        {"name": "Acompanhamento", "description": "Conte como você apoia o cliente depois da entrega.", "price": ""},
+                    ],
+                },
+                {
+                    "type": "benefits",
+                    "title": "Por que escolher a " + name,
+                    "items": [
+                        {"title": "Resposta rápida", "text": "Retornamos seu contato no mesmo dia útil."},
+                        {"title": "Preço claro", "text": "Você sabe o valor antes de decidir."},
+                        {"title": "Atendimento próximo", "text": "Uma pessoa acompanha o seu caso do início ao fim."},
+                    ],
+                },
+                {"type": "contact", "title": "Fale com a gente", "text": "Deixe seu contato e responderemos assim que possível.", "show_form": True},
+            ],
+        }
+    )
+
+
+SYSTEM_PROMPT = """Você escreve textos para o site de uma pequena empresa brasileira, em português do Brasil, com tom claro, direto e confiável.
+Responda SOMENTE com um objeto JSON válido, sem comentários e sem blocos de código.
+Formato:
+{"business": {"tagline": "frase curta"},
+ "sections": [
+  {"type": "hero", "headline": "...", "subheadline": "...", "cta_label": "...", "cta_target": "contact"},
+  {"type": "about", "title": "...", "text": "..."},
+  {"type": "services", "title": "...", "items": [{"name": "...", "description": "...", "price": ""}]},
+  {"type": "benefits", "title": "...", "items": [{"title": "...", "text": "..."}]},
+  {"type": "faq", "title": "...", "items": [{"question": "...", "answer": "..."}]},
+  {"type": "contact", "title": "...", "text": "...", "show_form": true}
+ ]}
+Regras: use apenas esses tipos; no máximo 3 a 6 itens por lista; texto puro, sem HTML nem Markdown; NÃO invente telefone, endereço, e-mail, preços, prêmios, números de clientes nem depoimentos; se não souber o preço, deixe "price" vazio; cta_target é "contact", "whatsapp" ou "phone"."""
+
+
+def _extract_json(text):
+    text = text.strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("sem JSON")
+    return json.loads(text[start : end + 1])
+
+
+def _record_usage(company, user, candidate, result, ok, error=""):
+    """Registra a chamada para ela contar na franquia de IA e aparecer no AI Control Center."""
+    from apps.ai import pricing
+    from apps.ai.models import AgentCode, AgentRun, Conversation, Execution, ExecutionStatus, Mode, ProviderCredential, RunStatus
+
+    credential = ProviderCredential.objects.filter(pk=candidate.credential_id).first() if candidate.credential_id else None
+    tokens_in = result.input_tokens if result else 0
+    tokens_out = result.output_tokens if result else 0
+    cost, known = pricing.estimate_cost(candidate.provider.code, candidate.model, tokens_in, tokens_out, credential)
+    now = timezone.now()
+    conversation = Conversation.objects.create(company=company, user=user, title="Gerador de site (automático)")
+    execution = Execution.objects.create(
+        company=company, conversation=conversation, user=user, mode=Mode.QUICK, question="Gerar rascunho do site da empresa",
+        status=ExecutionStatus.COMPLETED if ok else ExecutionStatus.FAILED, total_input_tokens=tokens_in,
+        total_output_tokens=tokens_out, total_cost_usd=Decimal(cost), started_at=now, finished_at=now, error=error[:500],
+    )
+    AgentRun.objects.create(
+        company=company, execution=execution, agent=AgentCode.CREATIVE, phase="quick", step=0, task="Gerar site",
+        status=RunStatus.COMPLETED if ok else RunStatus.FAILED, provider=candidate.provider.code, model=result.model if result else candidate.model,
+        input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=cost, cost_known=known, error=error[:500],
+    )
+
+
+def generate_with_ai(company, user, description, business):
+    """Pede um rascunho à IA da empresa. Em qualquer falha levanta GenerationUnavailable (o chamador usa o modelo pronto)."""
+    from apps.ai import services as ai
+    from apps.ai.providers.base import ProviderError
+
+    try:
+        ai.check_monthly_limits(company)
+    except ai.LimitExceeded as exc:
+        raise GenerationUnavailable(str(exc))
+    candidates = ai.candidates_for(company)
+    if not candidates:
+        raise GenerationUnavailable("Nenhum provedor de IA está ativo. Cadastre uma chave em AI Control Center.")
+
+    prompt = f"Empresa: {business.get('name') or company.name}\nDescrição enviada pelo dono:\n{description.strip() or '(sem descrição; use um texto genérico e honesto)'}"
+    last_error = "A IA não devolveu um site válido."
+    for candidate in candidates:
+        result = None
+        try:
+            result = candidate.provider.chat(api_key=candidate.api_key, model=candidate.model, system=SYSTEM_PROMPT, user=prompt, max_tokens=2500)
+            data = _extract_json(result.text)
+            if not isinstance(data, dict):
+                raise ValueError("não é objeto")
+            tagline = ((data.get("business") or {}).get("tagline") or "") if isinstance(data.get("business"), dict) else ""
+            merged = {**business, "tagline": tagline or business.get("tagline", "")}
+            content = clean_content({"business": merged, "sections": data.get("sections", [])}, lenient=True)
+            if not any(s["type"] == "hero" for s in content["sections"]):
+                raise ValueError("sem destaque")
+            _record_usage(company, user, candidate, result, True)
+            return content
+        except ProviderError as exc:
+            last_error = str(exc) or last_error
+            _record_usage(company, user, candidate, None, False, last_error)
+        except (ValueError, TypeError, KeyError) as exc:
+            last_error = "A IA respondeu fora do formato esperado."
+            _record_usage(company, user, candidate, result, False, f"formato inválido: {exc}")
+        except Exception as exc:  # validação do esquema (DRF) ou erro inesperado: nunca derruba a tela
+            last_error = "A IA respondeu fora do formato esperado."
+            _record_usage(company, user, candidate, result, False, f"conteúdo rejeitado: {type(exc).__name__}")
+    raise GenerationUnavailable(last_error)

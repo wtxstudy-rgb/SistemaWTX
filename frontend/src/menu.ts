@@ -6,6 +6,7 @@ import {
   Headset,
   LayoutDashboard,
   LibraryBig,
+  Globe,
   Plug,
   Settings,
   WalletCards,
@@ -37,6 +38,7 @@ export const MENU: MenuItem[] = [
   { path: "/bi", label: "Business Intelligence", icon: ChartNoAxesCombined, phase: 4, description: "Indicadores agregados dos dados da empresa." },
   { path: "/conhecimento", label: "Base de conhecimento", icon: LibraryBig, phase: 4, description: "Documentos e busca textual com citações." },
   { path: "/integracoes", label: "Integrações", icon: Plug, phase: 4, description: "Assistente do site, WhatsApp e webhooks." },
+  { path: "/meu-site", label: "Meu site", icon: Globe, phase: 1, description: "Crie e publique o site da sua empresa." },
   { path: "/configuracoes", label: "Configurações", icon: Settings, phase: 1, description: "Empresa, usuários e preferências." },
   { path: "/plano", label: "Plano e limites", icon: WalletCards, phase: 5, description: "Assinatura, consumo e limites da empresa." },
 ];

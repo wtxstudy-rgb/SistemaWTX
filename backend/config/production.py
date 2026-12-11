@@ -22,6 +22,10 @@ DEBUG = False
 ALLOWED_HOSTS = [h.strip() for h in required("DJANGO_ALLOWED_HOSTS").split(",") if h.strip()]
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
     raise RuntimeError("DJANGO_ALLOWED_HOSTS deve listar hosts explícitos, sem '*'.")
+if SITES_BASE_DOMAIN:  # noqa: F405
+    # Aceita apenas subdomínios do domínio dos sites (".dominio" vale para *.dominio), nunca qualquer host.
+    ALLOWED_HOSTS.append("." + SITES_BASE_DOMAIN)  # noqa: F405
+SITES_PATH_ROUTES = False
 
 DATABASE_URL = required("DATABASE_URL")
 if urlparse(DATABASE_URL).scheme not in {"postgres", "postgresql", "postgresql+psycopg"}:

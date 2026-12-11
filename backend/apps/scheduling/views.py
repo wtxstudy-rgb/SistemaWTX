@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.core.audit import log_action
 from apps.core.mixins import ProtectedDeleteMixin, RoleActionsMixin, TenantScopedMixin
 from apps.core.pagination import LargePagination
+from apps.core.params import int_param
 from apps.core.permissions import IsAnyCompanyMember, plan_feature
 
 from .models import Appointment, Professional, Service, WorkingHours
@@ -61,7 +62,7 @@ class WorkingHoursViewSet(ConfigViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if professional := self.request.query_params.get("professional"):
+        if (professional := int_param(self.request.query_params, "professional")) is not None:
             qs = qs.filter(professional_id=professional)
         return qs
 
@@ -88,7 +89,7 @@ class AppointmentViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelView
         if status := params.get("status"):
             qs = qs.filter(status=status)
         for field in ("professional", "contact", "service"):
-            if value := params.get(field):
+            if (value := int_param(params, field)) is not None:
                 qs = qs.filter(**{f"{field}_id": value})
         return qs
 
@@ -127,7 +128,7 @@ class AvailabilityView(APIView):
         except (Service.DoesNotExist, ValueError, TypeError):
             raise ValidationError({"service": "Serviço inválido."})
         professionals = Professional.objects.for_company(company).filter(is_active=True, services=service)
-        if professional := params.get("professional"):
+        if (professional := int_param(params, "professional")) is not None:
             professionals = professionals.filter(pk=professional)
         return Response(
             {"date": day.isoformat(), "service": service.id, "duration_minutes": service.duration_minutes,

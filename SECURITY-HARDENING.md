@@ -9,7 +9,7 @@ Esta revisão e as alterações foram feitas em uma cópia do pacote `SistemaWTX
 - Senhas: Argon2id definido como primeiro hasher. Hashes PBKDF2 existentes continuam aceitos e são atualizados automaticamente pelo Django após autenticação bem-sucedida. Dependência `argon2-cffi` adicionada.
 - Login: tentativas malsucedidas geram auditoria com e-mail mascarado e log de segurança; senha/token nunca são registrados.
 - Recuperação: endpoints de solicitação e confirmação, resposta que não revela se o e-mail existe, limitação de 5 tentativas/hora, token Django de uso único/expiração enviado no fragmento da URL (não vai no request HTTP/Referer), validação de senha e blacklist de sessões renováveis anteriores. A tela `/recuperar-senha` foi adicionada.
-- Nginx: CSP, Permissions-Policy, proteção de arquivos/pastas ocultos e cabeçalhos de segurança. `X-Forwarded-For` é sobrescrito pelo IP do peer, evitando aceitar IP forjado enviado pelo cliente.
+- Nginx: CSP, Permissions-Policy, proteção de arquivos/pastas ocultos e cabeçalhos de segurança. O IP do cliente é lido de `X-Forwarded-For` conforme `DRF_NUM_PROXIES` (o nginx acrescenta o IP do peer e o Django só confia nos últimos N saltos), evitando aceitar IP forjado enviado pelo cliente.
 - Documentação e `.env.example` atualizados.
 
 ## Variáveis obrigatórias para recuperação em produção

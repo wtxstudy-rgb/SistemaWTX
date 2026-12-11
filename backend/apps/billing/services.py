@@ -20,8 +20,8 @@ ALLOWED_TRANSITIONS = {
 }
 DEFAULT_PLANS = [
     {"code": "starter", "name": "WTX Starter", "price_monthly": 0, "max_users": 3, "ai_monthly_token_limit": 200_000, "features": {"dashboard": True, "crm_basic": True, "customers": True}},
-    {"code": "professional", "name": "WTX Professional", "price_monthly": 0, "max_users": 15, "ai_monthly_token_limit": 2_000_000, "features": {"dashboard": True, "crm_basic": True, "crm_advanced": True, "customers": True, "support": True, "scheduling": True, "automations": True, "knowledge": True, "bi": True}},
-    {"code": "enterprise", "name": "WTX Enterprise", "price_monthly": 0, "max_users": 200, "ai_monthly_token_limit": 20_000_000, "features": {"dashboard": True, "crm_basic": True, "crm_advanced": True, "customers": True, "support": True, "scheduling": True, "automations": True, "knowledge": True, "bi": True, "multi_agent": True, "custom_integrations": True}},
+    {"code": "professional", "name": "WTX Professional", "price_monthly": 0, "max_users": 15, "ai_monthly_token_limit": 2_000_000, "features": {"dashboard": True, "crm_basic": True, "crm_advanced": True, "customers": True, "support": True, "scheduling": True, "automations": True, "knowledge": True, "bi": True, "sites": True}},
+    {"code": "enterprise", "name": "WTX Enterprise", "price_monthly": 0, "max_users": 200, "ai_monthly_token_limit": 20_000_000, "features": {"dashboard": True, "crm_basic": True, "crm_advanced": True, "customers": True, "support": True, "scheduling": True, "automations": True, "knowledge": True, "bi": True, "sites": True, "multi_agent": True, "custom_integrations": True}},
 ]
 
 
