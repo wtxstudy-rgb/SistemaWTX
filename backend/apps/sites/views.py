@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
@@ -139,6 +141,42 @@ class GenerateView(APIView):
         site.draft = content
         site.save(update_fields=["draft", "updated_at"])
         log_action("site.generated", request=request, target=site, mode=generated_with)
+        return Response({**payload(site), "generated_with": generated_with, "notice": notice})
+
+
+def _plain_text(raw, limit=6000):
+    """Tira scripts, estilos e marcações de um HTML colado do chat e devolve só o texto, para a IA reaproveitar."""
+    raw = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", raw)
+    raw = re.sub(r"(?s)<[^>]+>", " ", raw)
+    return re.sub(r"\s+", " ", raw).strip()[:limit]
+
+
+class FromChatView(APIView):
+    """Cria o rascunho do Meu site a partir de uma resposta do chat de IA. Nunca publica nada: o dono revisa antes."""
+
+    permission_classes = PERMISSIONS
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai"
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        raw = data.get("content")
+        if not isinstance(raw, str) or len(raw.strip()) < 20:
+            raise ValidationError({"content": "Não há conteúdo para criar o site."})
+        description = _plain_text(raw[:60000])
+        site = get_site(request.user.company)
+        business = dict((site.draft or {}).get("business") or {})
+        business["name"] = business.get("name") or request.user.company.name
+        generated_with, notice = "template", ""
+        try:
+            content = generate_with_ai(request.user.company, request.user, description, business)
+            generated_with = "ai"
+        except GenerationUnavailable as exc:
+            content = default_content(business["name"], description[:1500], business)
+            notice = f"Não consegui usar a IA agora ({exc}) Usei o modelo pronto, que você pode editar."
+        site.draft = content
+        site.save(update_fields=["draft", "updated_at"])
+        log_action("site.generated_from_chat", request=request, target=site, mode=generated_with)
         return Response({**payload(site), "generated_with": generated_with, "notice": notice})
 
 
