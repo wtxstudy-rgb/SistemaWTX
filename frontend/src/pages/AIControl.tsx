@@ -251,6 +251,13 @@ function ProvidersTab({ canManage }: { canManage: boolean }) {
       });
       if (!popup) throw new Error("O navegador bloqueou a janela de login. Libere pop-ups para este site e tente de novo.");
       popup.location.href = r.auth_url;
+      // Se o cliente fechar a janela sem concluir, o botão volta ao normal (com uma folga para o código chegar).
+      const timer = window.setInterval(() => {
+        if (popup.closed) {
+          window.clearInterval(timer);
+          window.setTimeout(() => setConnecting(false), 3000);
+        }
+      }, 800);
     } catch (err) {
       popup?.close();
       setConnecting(false);
