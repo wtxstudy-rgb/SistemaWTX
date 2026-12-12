@@ -123,7 +123,7 @@ Regra: **plano maior inclui tudo do menor**. Os recursos já existentes (`suppor
 | Claude Fable 5.2 | 8 / 40 | 17,600 | **36×** |
 
 † Preços vindos da tabela `KNOWN_PRICES` do próprio sistema (`apps/ai/pricing.py`) ou de fonte secundária; **reconferir no site do provedor**. Os modelos GPT vêm da página de preços da OpenAI, os Claude da [documentação da Anthropic](https://platform.claude.com/docs/en/about-claude/pricing.md).
-‡ Preço de [fonte secundária](https://www.thepricer.org/how-much-does-gemini-3-5-flash-cost/) (maio/2026). **Não consegui abrir a página oficial de preços do Gemini**: confirme os valores do modelo que a conta Gemini da WTX realmente usa antes de fechar o peso dele.
+§ Preços do Gemini vindos de [blog de terceiros](https://www.morphllm.com/gemini-api-pricing) (dez/2026). **Não consegui abrir a página oficial do Google**: confirme antes de fechar os pesos. O `gemini-2.5-flash` (padrão atual do sistema) está obsoleto e, segundo esse blog, desde 01/12/2026 é redirecionado para o `gemini-3.5-flash-lite`. **Recomendação:** trocar o padrão para `gemini-3.5-flash-lite` (peso 2×) ou, mais barato, `gemini-3.1-flash-lite` (1,5×).
 
 **Exemplos de consumo** (uma resposta de ~1.500 tokens reais):
 
@@ -136,7 +136,7 @@ Regra: **plano maior inclui tudo do menor**. Os recursos já existentes (`suppor
 
 Na tela do cliente, mostrar **"respostas estimadas restantes"** além do saldo em tokens, porque "tokens" não significa nada para dono de loja.
 
-**Fase 1 (hoje):** todos os pagantes usam a conta Gemini da WTX. Recomendo liberar só **um modelo Gemini econômico** (peso baixo) para todos e deixar os premium para Professional/Enterprise, como na tabela de recursos.
+**Fase 1 (hoje):** todos os pagantes usam a conta Gemini da WTX. Recomendo liberar só **um modelo Gemini econômico** (`gemini-3.5-flash-lite`, peso 2×) para todos e deixar os premium para Professional/Enterprise, como na tabela de recursos.
 
 ### 2.5 Regras de estouro
 
