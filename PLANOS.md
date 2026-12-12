@@ -111,10 +111,12 @@ Regra: **plano maior inclui tudo do menor**. Os recursos já existentes (`suppor
 | Mistral Small† | 0,20 / 0,60 | 0,320 | **1×** |
 | Llama 3.3 70B (Groq)† | 0,59 / 0,79 | 0,650 | **1,5×** |
 | GPT-4.1 mini† | 0,40 / 1,60 | 0,760 | **2×** |
-| Gemini 2.5 Flash† | 0,30 / 2,50 | 0,960 | **2×** |
+| Gemini 2.5 Flash-Lite§ | 0,10 / 0,40 | 0,190 | **0,5×** |
+| Gemini 3.1 Flash-Lite§ | 0,25 / 1,50 | 0,625 | **1,5×** |
+| Gemini 3.5 Flash-Lite§ | 0,30 / 2,50 | 0,960 | **2×** |
+| Gemini 3.8 Flash§ | 0,75 / 3,75 (dobra em 01/01/2027: 1,50 / 7,50) | 1,650 (3,300) | **7×** (já considera a alta de 2027) |
 | GPT-5.4 mini | 0,75 / 4,50 | 1,875 | **4×** |
 | Mistral Large† | 2,00 / 6,00 | 3,200 | **7×** |
-| Gemini 3.5 Flash‡ | 1,50 / 9,00 | 3,750 | **8×** |
 | Claude Sonnet 5.5 | 2 / 10 | 4,400 | **9×** |
 | Claude Opus 5.5 | 4 / 20 | 8,800 | **18×** |
 | GPT-6.3 Astra | 8 / 40 | 17,600 | **36×** |
@@ -129,7 +131,7 @@ Regra: **plano maior inclui tudo do menor**. Os recursos já existentes (`suppor
 |---|---|---|---|
 | Haiku 5.5 (0,5×) | 750 | ~1.330 | ~8.000 |
 | GPT-5.4 nano (1×) | 1.500 | ~660 | ~4.000 |
-| Gemini 2.5 Flash (2×) | 3.000 | ~330 | ~2.000 |
+| Gemini 3.5 Flash-Lite (2×) | 3.000 | ~330 | ~2.000 |
 | Sonnet 5.5 (9×) | 13.500 | ~74 | ~440 |
 
 Na tela do cliente, mostrar **"respostas estimadas restantes"** além do saldo em tokens, porque "tokens" não significa nada para dono de loja.
@@ -182,7 +184,7 @@ Nada fixo no código; tudo editável no painel super admin:
 1. **Preços** (R$ 149 / 449 / 1.499 e 20% anual): estão no lugar certo para o seu público?
 2. **Franquia** de 1 M / 6 M / 30 M tokens WTX: mais generosa que a atual; ok?
 3. **Excedente desligado por padrão** (só bloqueio + pacote): concorda?
-4. **Gemini**: qual modelo exato a conta da WTX vai usar na fase 1? Preciso do preço oficial dele para fixar o peso.
+4. **Gemini**: o padrão atual (`gemini-2.5-flash`) está obsoleto. Definir `WTX_AI_MODEL_GEMINI=gemini-3.5-flash-lite` no Render e confirmar o preço oficial.
 5. **Gateway**: a taxa do Mercado Pago não entrou nas contas de margem.
 6. **Impostos e nota fiscal** (emissão para clientes) não foram tratados aqui.
 7. A cobrança do cartão já é pelo Mercado Pago; **plano anual** exige um segundo "preapproval" de 12 meses ou cobrança única, a definir.
