@@ -252,7 +252,7 @@ class StatusView(APIView):
     def get(self, request):
         company = request.user.company
         real = ProviderCredential.objects.for_company(company).filter(is_enabled=True).exclude(api_key_encrypted="").count()
-        platform = bool(services.platform_candidates())
+        platform = bool(services.platform_candidates()) and services.is_paying(company)
         simulated = bool(settings.AI_ALLOW_MOCK) and real == 0 and not platform
         return Response({
             "ready": real > 0 or platform or simulated, "providers": real, "simulated": simulated,

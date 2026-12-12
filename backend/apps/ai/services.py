@@ -91,8 +91,10 @@ def candidates_for(company, agent_cfg: AgentConfig | None = None) -> list[Candid
         model = own_model or credential.default_model or provider.default_model
         result.append(Candidate(provider, key, model, credential.id))
 
-    # IA da WTX: entra depois das chaves da própria empresa, como reserva. O uso conta na franquia do plano.
-    result.extend(platform_candidates())
+    # IA da WTX: só para quem paga (assinatura ativa; o período de teste não usa a chave da plataforma).
+    # Entra depois das chaves da própria empresa, como reserva. O uso conta na franquia do plano.
+    if is_paying(company):
+        result.extend(platform_candidates())
 
     if settings.AI_ALLOW_MOCK:
         mock_model = (agent_cfg.model if agent_cfg and preferred == "mock" and agent_cfg.model else "") or "wtx-mock-1"
@@ -111,6 +113,13 @@ def plan_for(company):
     if subscription is None or not subscription.is_valid:
         return None
     return subscription.plan
+
+
+def is_paying(company) -> bool:
+    from apps.billing.models import SubscriptionStatus
+
+    subscription = getattr(company, "subscription", None)
+    return bool(subscription and subscription.is_valid and subscription.status == SubscriptionStatus.ACTIVE)
 
 
 def has_ai_access(company) -> bool:

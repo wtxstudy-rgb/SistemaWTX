@@ -112,3 +112,22 @@ def test_openrouter_provider_sends_attribution_and_default_model(settings):
     p = REAL_PROVIDERS["openrouter"]
     assert p.default_model == settings.OPENROUTER_DEFAULT_MODEL
     assert p.extra_headers()["HTTP-Referer"] == "https://app.example.com"
+
+
+def test_platform_ai_not_used_during_trial(company, wtx_ai):
+    from apps.billing.models import SubscriptionStatus
+
+    company.subscription.status = SubscriptionStatus.TRIALING
+    company.subscription.save()
+    assert services.candidates_for(company) == []
+    assert services.has_ai_access(company) is True  # o teste continua podendo usar a própria chave
+    assert services.platform_candidates()  # a chave da plataforma existe, só não é usada no teste
+
+
+def test_status_platform_false_during_trial(api, company, wtx_ai):
+    from apps.billing.models import SubscriptionStatus
+
+    company.subscription.status = SubscriptionStatus.TRIALING
+    company.subscription.save()
+    data = api.get("/api/ai/status/").json()
+    assert data["platform"] is False and data["ready"] is False
