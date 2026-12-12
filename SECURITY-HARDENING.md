@@ -45,3 +45,10 @@ O backend de produção falha ao iniciar se SMTP ou a URL HTTPS não estiverem c
 6. Confirmar proxy/TLS e variáveis do ambiente hospedado. Nenhuma chave foi revogada ou alterada.
 
 **Importante:** essas correções reduzem riscos identificados no código, mas não certificam o sistema nem garantem ausência de vulnerabilidades. Não houve publicação nem alteração no sistema em produção.
+
+## Conectar com OpenRouter (login em vez de chave)
+
+- Fluxo OAuth com PKCE (S256): o verificador e o `state` ficam no servidor (cache, 10 minutos, uso único, preso à empresa e ao usuário). O navegador só recebe o `code`.
+- O endereço de retorno é validado contra `CORS_ALLOWED_ORIGINS` e precisa terminar em `/conectar-ia`.
+- Como o login do sistema fica só em memória, o OpenRouter abre numa janela separada; a página `/conectar-ia` apenas repassa o código à janela principal, sem enviar nada ao servidor.
+- A chave recebida é criptografada (Fernet) e nunca volta para o navegador. Só administradores conectam ou desconectam.

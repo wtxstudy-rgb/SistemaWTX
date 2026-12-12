@@ -1,4 +1,4 @@
-import { CheckCircle2, KeyRound, Loader2, PlugZap, Trash2 } from "lucide-react";
+import { CheckCircle2, KeyRound, Link2, Loader2, PlugZap, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, ApiError } from "../api";
@@ -7,6 +7,7 @@ import {
   agentLabel, MODE_LABEL, STATUS_LABEL, type ActivityItem, type Agent, type AISettings, type Execution, type Provider, type Usage,
 } from "../aiTypes";
 import ExecutionFlow from "../components/ExecutionFlow";
+import { OR_STORAGE_KEY } from "./OpenRouterCallback";
 import { Badge, Empty, ErrorBanner, Field, PageHeader, Spinner } from "../components/ui";
 
 const TABS = ["Consumo", "Agentes", "Provedores", "Atividade", "Configurações"] as const;
@@ -194,20 +195,126 @@ function ModelInput({ value, onSave }: { value: string; onSave: (v: string) => v
   return <input className="input !py-1.5 text-xs" value={v} placeholder="padrão do provedor" onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onSave(v.trim())} aria-label="Modelo" />;
 }
 
+type AIStatus = { ready: boolean; providers: number; simulated: boolean; platform: boolean };
+
 function ProvidersTab({ canManage }: { canManage: boolean }) {
   const { data, error, reload, setError } = useLoad<Provider[]>("/ai/providers/");
   const [editing, setEditing] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+  const [status, setStatus] = useState<AIStatus | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const loadStatus = useCallback(() => api<AIStatus>("/ai/status/").then(setStatus).catch(() => setStatus(null)), []);
+  useEffect(() => { void loadStatus(); }, [loadStatus]);
+
+  // Recebe o código da janela do OpenRouter (por mensagem ou pelo armazenamento do navegador) e conclui a conexão.
+  useEffect(() => {
+    let done = false;
+    async function finish(code: string, state: string) {
+      if (done) return;
+      done = true;
+      try {
+        await api("/ai/openrouter/finish/", { method: "POST", body: JSON.stringify({ code, state }) });
+        setError(null);
+        await Promise.all([reload(), loadStatus()]);
+      } catch (err) {
+        setError(err);
+      } finally {
+        setConnecting(false);
+        done = false;
+      }
+    }
+    function onMessage(e: MessageEvent) {
+      if (e.origin !== window.location.origin || e.data?.type !== OR_STORAGE_KEY) return;
+      void finish(String(e.data.code), String(e.data.state));
+    }
+    function onStorage(e: StorageEvent) {
+      if (e.key !== OR_STORAGE_KEY || !e.newValue) return;
+      try {
+        const v = JSON.parse(e.newValue);
+        localStorage.removeItem(OR_STORAGE_KEY);
+        void finish(String(v.code), String(v.state));
+      } catch { /* ignora */ }
+    }
+    window.addEventListener("message", onMessage);
+    window.addEventListener("storage", onStorage);
+    return () => { window.removeEventListener("message", onMessage); window.removeEventListener("storage", onStorage); };
+  }, [reload, loadStatus, setError]);
+
+  async function connectOpenRouter() {
+    setConnecting(true);
+    setError(null);
+    // A janela é aberta já no clique (senão o navegador a bloqueia) e só depois recebe o endereço do OpenRouter.
+    const popup = window.open("", "wtx-openrouter", "width=520,height=720");
+    try {
+      const r = await api<{ auth_url: string }>("/ai/openrouter/start/", {
+        method: "POST", body: JSON.stringify({ callback_url: `${window.location.origin}/conectar-ia` }),
+      });
+      if (!popup) throw new Error("O navegador bloqueou a janela de login. Libere pop-ups para este site e tente de novo.");
+      popup.location.href = r.auth_url;
+    } catch (err) {
+      popup?.close();
+      setConnecting(false);
+      setError(err);
+    }
+  }
+
   if (!data) return error ? <ErrorBanner error={error} /> : <Spinner />;
+  const openrouter = data.find((p) => p.code === "openrouter");
+  const own = data.filter((p) => p.code !== "openrouter");
+  const ownConfigured = own.some((p) => p.configured && p.is_enabled);
   return (
     <div className="space-y-3">
       <ErrorBanner error={error} />
-      <p className="text-xs text-wtx-muted">
-        As chaves de API ficam criptografadas no servidor e nunca voltam para o navegador. A WTX não fornece chaves: use as da sua conta em cada provedor.
-        Se um provedor falhar, o próximo por prioridade assume automaticamente.
-      </p>
-      {data.map((p) => (
-        <ProviderCard key={p.code} p={p} canManage={canManage} editing={editing === p.code} setEditing={(v) => setEditing(v ? p.code : null)} onChanged={reload} onError={setError} />
-      ))}
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Sparkles size={18} className="text-wtx-blue" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 font-medium">
+              Sua inteligência artificial
+              {status?.ready && !status.simulated ? <Badge tone="green">Pronta para usar</Badge> : status?.simulated ? <Badge tone="amber">Simulada</Badge> : <Badge>Não configurada</Badge>}
+            </div>
+            <div className="text-xs text-wtx-muted">
+              {openrouter?.configured && openrouter.is_enabled
+                ? `Conectada ao OpenRouter (chave terminada em ${openrouter.key_hint}). O uso sai dos créditos da sua conta lá.`
+                : ownConfigured
+                  ? "Usando as chaves que você cadastrou abaixo."
+                  : status?.platform
+                    ? "Já está funcionando: a IA da WTX está ativa e o uso conta na franquia mensal do seu plano. Nada para configurar."
+                    : "Conecte sua conta para começar. Leva alguns segundos e você não precisa copiar chave nenhuma."}
+            </div>
+          </div>
+          {canManage && (
+            openrouter?.configured ? (
+              <button className="btn-ghost !py-1.5 text-xs hover:!text-red-300" onClick={async () => {
+                if (!confirm("Desconectar o OpenRouter?")) return;
+                try { await api("/ai/providers/openrouter/", { method: "DELETE" }); await Promise.all([reload(), loadStatus()]); } catch (err) { setError(err); }
+              }}>Desconectar</button>
+            ) : (
+              <button className="btn-primary" onClick={() => void connectOpenRouter()} disabled={connecting}>
+                {connecting ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />} Conectar com OpenRouter
+              </button>
+            )
+          )}
+        </div>
+        <p className="mt-3 text-[11px] text-wtx-muted">
+          O OpenRouter dá acesso a vários modelos (Claude, GPT, Gemini e outros) com uma conta só. Você faz login e autoriza; o sistema escolhe o melhor modelo automaticamente.
+          Sua chave fica criptografada no servidor e nunca aparece na tela.
+        </p>
+      </div>
+      <button className="text-xs text-wtx-muted underline hover:text-wtx-text" onClick={() => setAdvanced(!advanced)}>
+        {advanced ? "Ocultar" : "Avançado: usar minhas próprias chaves de API"}
+      </button>
+      {advanced && (
+        <>
+          <p className="text-xs text-wtx-muted">
+            Para quem já tem chave em algum provedor. Elas ficam criptografadas no servidor e nunca voltam para o navegador.
+            Se um provedor falhar, o próximo por prioridade assume automaticamente.
+          </p>
+          {own.map((p) => (
+            <ProviderCard key={p.code} p={p} canManage={canManage} editing={editing === p.code} setEditing={(v) => setEditing(v ? p.code : null)} onChanged={reload} onError={setError} />
+          ))}
+        </>
+      )}
     </div>
   );
 }

@@ -52,6 +52,19 @@ def set_api_key(credential: ProviderCredential, api_key: str) -> None:
     credential.last_error = ""
 
 
+def platform_candidates() -> list[Candidate]:
+    """Provedores da própria WTX (chaves do servidor). Vazio quando a IA da WTX está desligada ou sem chave."""
+    if not settings.WTX_AI_ENABLED:
+        return []
+    out: list[Candidate] = []
+    for code in settings.WTX_AI_PROVIDER_ORDER:
+        provider = REAL_PROVIDERS.get(code)
+        key = settings.WTX_AI_KEYS.get(code, "")
+        if provider and key:
+            out.append(Candidate(provider, key, settings.WTX_AI_MODELS.get(code) or provider.default_model, None))
+    return out
+
+
 def candidates_for(company, agent_cfg: AgentConfig | None = None) -> list[Candidate]:
     """Provedores a tentar, em ordem: o preferido do agente primeiro, depois os demais por prioridade (fallback).
 
@@ -77,6 +90,9 @@ def candidates_for(company, agent_cfg: AgentConfig | None = None) -> list[Candid
         own_model = agent_cfg.model if agent_cfg and credential.provider == preferred else ""
         model = own_model or credential.default_model or provider.default_model
         result.append(Candidate(provider, key, model, credential.id))
+
+    # IA da WTX: entra depois das chaves da própria empresa, como reserva. O uso conta na franquia do plano.
+    result.extend(platform_candidates())
 
     if settings.AI_ALLOW_MOCK:
         mock_model = (agent_cfg.model if agent_cfg and preferred == "mock" and agent_cfg.model else "") or "wtx-mock-1"

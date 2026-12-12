@@ -167,6 +167,28 @@ AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "60"))
 AI_MAX_TOKENS_PER_EXECUTION = int(os.environ.get("AI_MAX_TOKENS_PER_EXECUTION", "60000"))
 AI_MAX_CALLS_PER_EXECUTION = int(os.environ.get("AI_MAX_CALLS_PER_EXECUTION", "12"))
 
+# --- IA da WTX: a plataforma fornece a IA e o cliente não precisa configurar chave nem modelo ---
+# Usa as mesmas chaves do assistente (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY). O uso de cada empresa
+# fica limitado pela franquia mensal de tokens do plano. Chaves próprias da empresa, quando houver, têm prioridade.
+WTX_AI_ENABLED = env_bool("WTX_AI_ENABLED", False)
+WTX_AI_PROVIDER_ORDER = [p.strip() for p in os.environ.get("WTX_AI_PROVIDER_ORDER", "anthropic,openai,gemini").split(",") if p.strip()]
+WTX_AI_KEYS = {
+    "anthropic": os.environ.get("ANTHROPIC_API_KEY", ""),
+    "openai": os.environ.get("OPENAI_API_KEY", ""),
+    "gemini": os.environ.get("GEMINI_API_KEY", ""),
+}
+# Opcional: trocar o modelo usado pela IA da WTX em cada provedor (vazio = padrão do provedor).
+WTX_AI_MODELS = {code: os.environ.get(f"WTX_AI_MODEL_{code.upper()}", "") for code in WTX_AI_KEYS}
+
+# --- Conectar com OpenRouter (login em vez de chave): o cliente autoriza e o uso sai dos créditos dele ---
+OPENROUTER_AUTH_URL = "https://openrouter.ai/auth"
+OPENROUTER_KEYS_URL = "https://openrouter.ai/api/v1/auth/keys"
+# "openrouter/auto" deixa o OpenRouter escolher o melhor modelo para cada pedido.
+OPENROUTER_DEFAULT_MODEL = os.environ.get("OPENROUTER_DEFAULT_MODEL", "openrouter/auto")
+# Nome e endereço exibidos ao cliente no OpenRouter e enviados nos cabeçalhos de atribuição.
+OPENROUTER_APP_NAME = os.environ.get("OPENROUTER_APP_NAME", "WTX Intelligence")
+OPENROUTER_APP_URL = os.environ.get("OPENROUTER_APP_URL", "")
+
 # --- Busca semântica (embeddings do Gemini) ---
 # Os trechos dos documentos são enviados ao Google para gerar vetores; por isso fica desligado até a WTX decidir (privacidade/contrato).
 EMBEDDINGS_ENABLED = env_bool("EMBEDDINGS_ENABLED", False)

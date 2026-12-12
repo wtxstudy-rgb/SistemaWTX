@@ -4,7 +4,7 @@ from .anthropic import AnthropicProvider
 from .base import ChatResult, Provider, ProviderAuthError, ProviderError, ProviderUnavailable
 from .gemini import GeminiProvider
 from .mock import MockProvider
-from .openai_compat import GroqProvider, MistralProvider, OpenAIProvider
+from .openai_compat import GroqProvider, MistralProvider, OpenAIProvider, OpenRouterProvider
 
 __all__ = [
     "ChatResult", "Provider", "ProviderError", "ProviderAuthError", "ProviderUnavailable",
@@ -12,7 +12,7 @@ __all__ = [
 ]
 
 REAL_PROVIDERS: dict[str, Provider] = {
-    p.code: p for p in [OpenAIProvider(), AnthropicProvider(), GeminiProvider(), MistralProvider(), GroqProvider()]
+    p.code: p for p in [OpenAIProvider(), AnthropicProvider(), GeminiProvider(), MistralProvider(), GroqProvider(), OpenRouterProvider()]
 }
 _MOCK = MockProvider()
 
