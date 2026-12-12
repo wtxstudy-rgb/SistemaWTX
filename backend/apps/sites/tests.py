@@ -374,3 +374,29 @@ def test_generate_does_not_touch_published_version(api):
     publish(api)
     api.post("/api/sites/site/generate/", {"mode": "template", "description": "Texto novo"}, format="json")
     assert "Texto novo" not in public().content.decode()
+
+
+def test_from_chat_creates_draft_without_publishing(api, monkeypatch, company):
+    good = json.dumps({"business": {"tagline": "Moda masculina"}, "sections": json.loads(GOOD)["sections"][:2]})
+    use_provider(monkeypatch, FakeProvider(good))
+    html = "<!DOCTYPE html><html><head><style>body{color:red}</style><script>alert(1)</script></head><body><h1>MN Roupas</h1><p>Moda masculina em Brasília</p></body></html>"
+    r = api.post("/api/sites/site/from-chat/", {"content": html}, format="json")
+    assert r.status_code == 200 and r.json()["generated_with"] == "ai"
+    site = Site.objects.get(company=company)
+    assert site.is_published is False
+    assert "<script" not in json.dumps(site.draft)
+
+
+def test_from_chat_falls_back_to_template_and_strips_html(api, monkeypatch, company):
+    use_provider(monkeypatch, FakeProvider("não é json"))
+    html = "<html><body><script>alert(1)</script><p>Vendemos camisas sociais de qualidade</p></body></html>"
+    r = api.post("/api/sites/site/from-chat/", {"content": html}, format="json")
+    assert r.status_code == 200 and r.json()["generated_with"] == "template"
+    draft = json.dumps(Site.objects.get(company=company).draft)
+    assert "camisas sociais" in draft and "alert(1)" not in draft and "<p>" not in draft
+
+
+def test_from_chat_needs_content_and_sites_plan(api, db):
+    assert api.post("/api/sites/site/from-chat/", {"content": "oi"}, format="json").status_code == 400
+    starter = client_for(make_user(make_company("Loja", plan="starter"), "a@loja.test", Role.ADMIN))
+    assert starter.post("/api/sites/site/from-chat/", {"content": "x" * 50}, format="json").status_code == 403

@@ -1,6 +1,6 @@
-import { Bot, Download, FileText, KeyRound, Loader2, Paperclip, Plus, Send, Square, Trash2, X } from "lucide-react";
+import { Bot, Download, FileText, Globe, KeyRound, Loader2, Paperclip, Plus, Send, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import {
@@ -12,6 +12,9 @@ import { Badge, ErrorBanner, PageHeader, Spinner } from "../components/ui";
 
 type Page<T> = { results: T[] };
 type Attachment = { name: string; text: string };
+
+/** A resposta parece um site em HTML (a IA devolveu a página inteira)? Então oferecemos levá-la ao Meu site. */
+const looksLikeSite = (text: string) => /<!doctype html|<html[\s>]/i.test(text);
 
 const MAX_FILE_CHARS = 30_000;
 const ACTIVE = ["queued", "running"];
@@ -46,6 +49,8 @@ export default function AIChat() {
   const [plan, setPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
+  const navigate = useNavigate();
+  const [savingSite, setSavingSite] = useState<number | null>(null);
 
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>("quick");
@@ -128,6 +133,20 @@ export default function AIChat() {
     }, 1500);
     return () => clearInterval(timer);
   }, [executionId, running, loadList]);
+
+  async function saveToSite(messageId: number, content: string) {
+    if (!confirm("Isto cria um novo rascunho em Meu site e substitui o rascunho atual (nada é publicado). Continuar?")) return;
+    setSavingSite(messageId);
+    setError(null);
+    try {
+      await api("/sites/site/from-chat/", { method: "POST", body: JSON.stringify({ content }) });
+      navigate("/meu-site");
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSavingSite(null);
+    }
+  }
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -318,6 +337,11 @@ export default function AIChat() {
                   ) : (
                     <>
                       <Markdown>{m.content}</Markdown>
+                      {looksLikeSite(m.content) && (
+                        <button className="btn-primary mt-3 !py-1.5 text-xs" onClick={() => void saveToSite(m.id, m.content)} disabled={savingSite === m.id}>
+                          {savingSite === m.id ? <Loader2 size={13} className="animate-spin" /> : <Globe size={13} />} Salvar em Meu site
+                        </button>
+                      )}
                       {m.execution && (
                         <button className="mt-2 text-xs text-wtx-muted underline-offset-2 hover:text-wtx-text hover:underline" onClick={() => void toggleFlow(m.execution)} aria-expanded={showFlow === m.execution}>
                           {showFlow === m.execution ? "Ocultar agentes" : "Ver agentes que participaram"}
