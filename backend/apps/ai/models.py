@@ -10,6 +10,7 @@ class ProviderCode(models.TextChoices):
     GEMINI = "gemini", "Google (Gemini)"
     MISTRAL = "mistral", "Mistral AI"
     GROQ = "groq", "Groq"
+    OPENROUTER = "openrouter", "OpenRouter"
     MOCK = "mock", "Simulado (sem custo)"
 
 

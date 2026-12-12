@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from apps.core.audit import log_action
 from apps.core.permissions import min_role
 
-from . import services
+from . import openrouter, services
 from .agents import AGENT_ORDER, AGENTS
 from .models import (
     AgentConfig, AgentRun, Conversation, Execution, ExecutionStatus, Message, Mode, ProviderCredential, RunStatus,
@@ -252,8 +252,12 @@ class StatusView(APIView):
     def get(self, request):
         company = request.user.company
         real = ProviderCredential.objects.for_company(company).filter(is_enabled=True).exclude(api_key_encrypted="").count()
-        simulated = bool(settings.AI_ALLOW_MOCK) and real == 0
-        return Response({"ready": real > 0 or simulated, "providers": real, "simulated": simulated})
+        platform = bool(services.platform_candidates()) and services.is_paying(company)
+        simulated = bool(settings.AI_ALLOW_MOCK) and real == 0 and not platform
+        return Response({
+            "ready": real > 0 or platform or simulated, "providers": real, "simulated": simulated,
+            "platform": platform,
+        })
 
 
 class ProviderListView(APIView):
@@ -339,6 +343,53 @@ class ProviderTestView(APIView):
         credential.save(update_fields=["last_status", "last_error", "last_checked_at", "updated_at"])
         log_action("ai.provider.tested", request=request, provider=code, ok=ok)
         return Response({"ok": ok, "error": error, "model": model})
+
+
+class OpenRouterStartView(APIView):
+    """Começa o login no OpenRouter. O front-end manda o cliente para o endereço devolvido."""
+
+    permission_classes = [min_role("admin"), HasAIAccess]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_test"
+
+    def post(self, request):
+        callback = str(request.data.get("callback_url", ""))
+        allowed = [o.rstrip("/") for o in settings.CORS_ALLOWED_ORIGINS] or []
+        origin = callback.split("/conectar-ia")[0].rstrip("/")
+        if not callback.endswith("/conectar-ia") or (allowed and origin not in allowed and not settings.DEBUG):
+            raise ValidationError({"callback_url": "Endereço de retorno inválido."})
+        url = openrouter.start(company_id=request.user.company_id, user_id=request.user.id, callback_url=callback)
+        return Response({"auth_url": url})
+
+
+class OpenRouterFinishView(APIView):
+    """Conclui o login: troca o código pela chave do cliente e a guarda criptografada."""
+
+    permission_classes = [min_role("admin"), HasAIAccess]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_test"
+
+    def post(self, request):
+        code, state = str(request.data.get("code", ""))[:500], str(request.data.get("state", ""))[:200]
+        if not code or not state:
+            raise ValidationError("Código ou estado ausente.")
+        try:
+            api_key = openrouter.finish(company_id=request.user.company_id, user_id=request.user.id, code=code, state=state)
+            credential = (
+                ProviderCredential.objects.for_company(request.user.company).filter(provider="openrouter").first()
+                or ProviderCredential(company=request.user.company, provider="openrouter", priority=1)
+            )
+            services.set_api_key(credential, api_key)
+        except ImproperlyConfigured:
+            return Response({"detail": "O servidor não tem CREDENTIALS_ENCRYPTION_KEY configurada."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ProviderError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        credential.is_enabled = True
+        credential.last_status = "ok"
+        credential.save()
+        log_action("ai.provider.connected", request=request, target=credential, provider="openrouter")
+        return Response(provider_payload("openrouter", credential))
 
 
 class SettingsView(APIView):

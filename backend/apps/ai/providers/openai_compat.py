@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .base import ChatResult, Provider, ProviderError
 from .http import post_json
 
@@ -8,10 +10,13 @@ class OpenAICompatibleProvider(Provider):
     url = ""
     max_tokens_field = "max_tokens"
 
+    def extra_headers(self) -> dict:
+        return {}
+
     def chat(self, *, api_key, model, system, user, max_tokens):
         data = post_json(
             self.url,
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", **self.extra_headers()},
             body={
                 "model": model,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -53,3 +58,21 @@ class GroqProvider(OpenAICompatibleProvider):
     label = "Groq"
     default_model = "llama-3.3-70b-versatile"
     url = "https://api.groq.com/openai/v1/chat/completions"
+
+
+class OpenRouterProvider(OpenAICompatibleProvider):
+    """Conta do cliente no OpenRouter, conectada por login (OAuth PKCE). Dá acesso a vários modelos com uma chave só."""
+
+    code = "openrouter"
+    label = "OpenRouter"
+    url = "https://openrouter.ai/api/v1/chat/completions"
+
+    @property
+    def default_model(self):
+        return settings.OPENROUTER_DEFAULT_MODEL
+
+    def extra_headers(self):
+        headers = {"X-Title": settings.OPENROUTER_APP_NAME}
+        if settings.OPENROUTER_APP_URL:
+            headers["HTTP-Referer"] = settings.OPENROUTER_APP_URL
+        return headers
