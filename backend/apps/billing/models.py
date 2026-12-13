@@ -48,6 +48,8 @@ class Subscription(models.Model):
     external_subscription_id = models.CharField(max_length=100, blank=True, db_index=True)
     # Plano escolhido no checkout; só vira `plan` depois que o provedor confirma a assinatura (e o valor confere).
     pending_plan = models.ForeignKey(Plan, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    billing_cycle = models.CharField(max_length=10, default="monthly", choices=[("monthly", "Mensal"), ("yearly", "Anual")])
+    pending_cycle = models.CharField(max_length=10, default="monthly", choices=[("monthly", "Mensal"), ("yearly", "Anual")])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

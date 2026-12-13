@@ -19,7 +19,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Subscription
-        fields = ("id", "plan", "status", "current_period_start", "current_period_end", "is_valid")
+        fields = ("id", "plan", "status", "billing_cycle", "current_period_start", "current_period_end", "is_valid")
 
 
 class TokenPackageSerializer(serializers.ModelSerializer):

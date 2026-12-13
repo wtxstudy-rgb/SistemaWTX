@@ -66,14 +66,19 @@ def _call(method, path, json=None):
         raise MercadoPagoError("Resposta inválida do Mercado Pago.")
 
 
-def create_preapproval(subscription, plan, payer_email):
+def plan_amount(plan, cycle):
+    return plan.price_yearly if cycle == "yearly" else plan.price_monthly
+
+
+def create_preapproval(subscription, plan, payer_email, cycle="monthly"):
+    yearly = cycle == "yearly"
     body = {
         "reason": f"{plan.name} — {subscription.company.name}"[:200],
         "external_reference": str(subscription.pk),
         "payer_email": payer_email,
         "back_url": settings.BILLING_BACK_URL,
         "status": "pending",
-        "auto_recurring": {"frequency": 1, "frequency_type": "months", "transaction_amount": float(plan.price_monthly), "currency_id": "BRL"},
+        "auto_recurring": {"frequency": 12 if yearly else 1, "frequency_type": "months", "transaction_amount": float(plan_amount(plan, cycle)), "currency_id": "BRL"},
     }
     if settings.BILLING_NOTIFICATION_URL:
         body["notification_url"] = settings.BILLING_NOTIFICATION_URL
@@ -99,19 +104,22 @@ def _safe_id(value):
     return value
 
 
-def start_checkout(subscription, plan, payer_email):
+def start_checkout(subscription, plan, payer_email, cycle="monthly"):
     """Cria a assinatura pendente no Mercado Pago e devolve a URL de pagamento (init_point)."""
-    if plan.price_monthly <= 0:
+    if cycle not in ("monthly", "yearly"):
+        raise MercadoPagoError("Ciclo de cobrança inválido.")
+    if plan_amount(plan, cycle) <= 0:
         raise MercadoPagoError("Este plano ainda não tem preço configurado.")
-    data = create_preapproval(subscription, plan, payer_email)
+    data = create_preapproval(subscription, plan, payer_email, cycle)
     pid, url = data.get("id"), data.get("init_point")
     if not pid or not url:
         raise MercadoPagoError("Resposta inesperada do Mercado Pago.")
     subscription.external_subscription_id = str(pid)
     subscription.pending_plan = plan
-    subscription.save(update_fields=["external_subscription_id", "pending_plan", "updated_at"])
+    subscription.pending_cycle = cycle
+    subscription.save(update_fields=["external_subscription_id", "pending_plan", "pending_cycle", "updated_at"])
     BillingAuditLog.objects.create(subscription=subscription, company=subscription.company, action="mercadopago:checkout_started",
-                                   metadata={"plan": plan.code, "preapproval_id": str(pid)})
+                                   metadata={"plan": plan.code, "cycle": cycle, "preapproval_id": str(pid)})
     return url
 
 
@@ -196,31 +204,33 @@ def sync_from_preapproval(pid):
         now = timezone.now()
         if status == "authorized":
             plan = sub.pending_plan or sub.plan
+            cycle = sub.pending_cycle if sub.pending_plan_id else sub.billing_cycle
             try:
                 amount = Decimal(str((data.get("auto_recurring") or {}).get("transaction_amount")))
             except (InvalidOperation, TypeError):
                 amount = None
-            if amount is None or amount != plan.price_monthly:
+            if amount is None or amount != plan_amount(plan, cycle):
                 BillingAuditLog.objects.create(subscription=sub, company=sub.company, action="mercadopago:amount_mismatch",
                                                metadata={"plan": plan.code, "amount": str(amount)})
                 return sub
-            nxt = _dt(data.get("next_payment_date")) or (now + timedelta(days=31))
+            nxt = _dt(data.get("next_payment_date")) or (now + timedelta(days=366 if cycle == "yearly" else 31))
             end = nxt + timedelta(days=settings.BILLING_GRACE_DAYS)
             if sub.plan_id != plan.pk:
                 sub.plan = plan
+            sub.billing_cycle = cycle
             sub.pending_plan = None
             sub.external_customer_id = str(data.get("payer_id") or sub.external_customer_id)[:100]
             if sub.status == SubscriptionStatus.ACTIVE:
                 sub.current_period_end = end
-                sub.save(update_fields=["plan", "pending_plan", "external_customer_id", "current_period_end", "updated_at"])
+                sub.save(update_fields=["plan", "pending_plan", "billing_cycle", "external_customer_id", "current_period_end", "updated_at"])
             elif sub.status == SubscriptionStatus.CANCELED:
                 # Reassinatura: o fluxo administrativo proíbe cancelada→ativa; aqui só vale com estado verificado no MP.
                 old = sub.status
                 sub.status, sub.current_period_start, sub.current_period_end = SubscriptionStatus.ACTIVE, now, end
-                sub.save(update_fields=["plan", "pending_plan", "external_customer_id", "status", "current_period_start", "current_period_end", "updated_at"])
+                sub.save(update_fields=["plan", "pending_plan", "billing_cycle", "external_customer_id", "status", "current_period_start", "current_period_end", "updated_at"])
                 BillingAuditLog.objects.create(subscription=sub, company=sub.company, action="mercadopago:reactivated", from_status=old, to_status=sub.status)
             else:
-                sub.save(update_fields=["plan", "pending_plan", "external_customer_id", "updated_at"])
+                sub.save(update_fields=["plan", "pending_plan", "billing_cycle", "external_customer_id", "updated_at"])
                 transition_subscription(sub, SubscriptionStatus.ACTIVE, source="mercadopago:authorized", period_start=now, period_end=end)
         elif status == "paused" and sub.status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING):
             transition_subscription(sub, SubscriptionStatus.PAST_DUE, source="mercadopago:paused")

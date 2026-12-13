@@ -268,3 +268,29 @@ def test_platform_adjust_endpoint_requires_platform_admin(setup):
     root = User.objects.create_user(email="root@w.com", password="Xx12345678!z", is_platform_admin=True)
     r = api(root).post("/api/billing/platform/tokens/adjust/", {"company_id": company.pk, "amount": 10, "reason": "teste"}, format="json")
     assert r.status_code == 200 and r.json()["balance"] == 1_000_010
+
+
+def test_yearly_checkout_uses_yearly_price_and_validates_amount(setup, monkeypatch):
+    from apps.billing import mercadopago
+    company, plan, sub, admin = setup
+    sent = {}
+    monkeypatch.setattr(mercadopago, "enabled", lambda: True)
+    monkeypatch.setattr(mercadopago, "_call", lambda m, path, json=None: sent.update(body=json) or {"id": "PRE9", "init_point": "https://mp/x"})
+    pro = Plan.objects.get(code="professional")
+    url = mercadopago.start_checkout(sub, pro, "a@b.com", "yearly")
+    assert url == "https://mp/x"
+    rec = sent["body"]["auto_recurring"]
+    assert rec["frequency"] == 12 and rec["transaction_amount"] == 4308.0
+    sub.refresh_from_db()
+    assert sub.pending_cycle == "yearly"
+    monkeypatch.setattr(mercadopago, "get_preapproval", lambda pid: {"status": "authorized", "auto_recurring": {"transaction_amount": 449.0}})
+    mercadopago.sync_from_preapproval("PRE9")
+    sub.refresh_from_db()
+    assert sub.pending_plan_id == pro.pk  # valor mensal não confere com o anual: não aplica
+    monkeypatch.setattr(mercadopago, "get_preapproval", lambda pid: {"status": "authorized", "auto_recurring": {"transaction_amount": 4308.0}})
+    mercadopago.sync_from_preapproval("PRE9")
+    sub.refresh_from_db()
+    assert sub.plan_id == pro.pk and sub.billing_cycle == "yearly" and sub.pending_plan_id is None
+    assert sub.current_period_end > timezone.now() + timedelta(days=300)
+    with pytest.raises(mercadopago.MercadoPagoError):
+        mercadopago.start_checkout(sub, pro, "a@b.com", "weekly")

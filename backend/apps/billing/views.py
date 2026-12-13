@@ -152,13 +152,14 @@ class CheckoutView(APIView):
         sub = getattr(request.user.company, "subscription", None)
         if sub is None:
             sub = services.start_trial(request.user.company)
-        if sub.status == "active" and sub.plan_id == plan.pk and sub.is_valid:
+        cycle = str(request.data.get("cycle") or "monthly")
+        if sub.status == "active" and sub.plan_id == plan.pk and sub.is_valid and sub.billing_cycle == cycle:
             return Response({"detail": "Este já é o plano atual."}, status=400)
         email = str(request.data.get("payer_email") or request.user.email)
         try:
-            url = mercadopago.start_checkout(sub, plan, email)
+            url = mercadopago.start_checkout(sub, plan, email, cycle)
         except mercadopago.MercadoPagoError as exc:
-            return Response({"detail": str(exc)}, status=400 if "preço" in str(exc) else 502)
+            return Response({"detail": str(exc)}, status=400 if ("preço" in str(exc) or "inválido" in str(exc)) else 502)
         return Response({"checkout_url": url})
 
 
