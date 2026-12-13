@@ -225,3 +225,17 @@ class IntelligenceChatView(APIView):
             except ProviderError as exc:
                 last = str(exc)
         return Response({"detail": last}, status=502)
+
+
+class CouponRedeemView(APIView):
+    """Resgate de cupom de tokens (administrador da empresa). Limitado a 6 tentativas por minuto contra adivinhação."""
+    permission_classes = [min_role("admin")]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_test"
+
+    def post(self, request):
+        try:
+            tokens_added = tokens.redeem_coupon(request.user.company, request.user, str(request.data.get("code", "")))
+        except tokens.CouponError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response({"tokens": tokens_added, **tokens.summary(request.user.company)})

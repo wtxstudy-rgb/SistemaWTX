@@ -33,6 +33,9 @@ class ContactViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet)
         return qs
 
     def perform_create(self, serializer):
+        from apps.billing.limits import enforce_contacts
+
+        enforce_contacts(self.request.user.company)
         contact = serializer.save(company=self.request.user.company)
         log_action("contact.created", request=self.request, target=contact)
 

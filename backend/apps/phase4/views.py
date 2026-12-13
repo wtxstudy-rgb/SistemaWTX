@@ -23,6 +23,13 @@ class KnowledgeDocumentViewSet(TenantViewSet):
     queryset = KnowledgeDocument.objects.all()
     serializer_class = KnowledgeDocumentSerializer
     required_feature = "knowledge"
+
+    def perform_create(self, serializer):
+        from apps.billing.limits import enforce_knowledge
+
+        enforce_knowledge(self.request.user.company, serializer.validated_data.get("content", ""))
+        super().perform_create(serializer)
+
     @action(detail=True, methods=["post"])
     def index(self, request, pk=None):
         doc = self.get_object()

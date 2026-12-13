@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import BillingAuditLog, BillingEvent, ModelWeight, Plan, Subscription, TokenPackage, TokenPurchase, TokenTransaction, TokenWallet
+from .models import BillingAuditLog, Coupon, CouponRedemption, BillingEvent, ModelWeight, Plan, Subscription, TokenPackage, TokenPurchase, TokenTransaction, TokenWallet
 
 
 @admin.register(Plan)
@@ -91,3 +91,17 @@ class TokenTransactionAdmin(admin.ModelAdmin):
 class TokenPurchaseAdmin(admin.ModelAdmin):
     list_display = ("company", "package", "price", "status", "created_at", "paid_at")
     list_filter = ("status",)
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = ("code", "tokens", "redemptions", "max_redemptions", "valid_until", "is_active")
+
+
+@admin.register(CouponRedemption)
+class CouponRedemptionAdmin(admin.ModelAdmin):
+    list_display = ("coupon", "company", "created_at")
+    readonly_fields = [f.name for f in CouponRedemption._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
