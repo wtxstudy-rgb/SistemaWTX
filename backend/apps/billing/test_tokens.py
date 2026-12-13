@@ -294,3 +294,71 @@ def test_yearly_checkout_uses_yearly_price_and_validates_amount(setup, monkeypat
     assert sub.current_period_end > timezone.now() + timedelta(days=300)
     with pytest.raises(mercadopago.MercadoPagoError):
         mercadopago.start_checkout(sub, pro, "a@b.com", "weekly")
+
+
+def test_contact_limit_blocks_new_but_not_existing(setup):
+    from apps.crm.models import Contact
+    company, plan, _, admin = setup
+    plan.max_contacts = 2
+    plan.save()
+    c = api(admin)
+    for i in range(2):
+        assert c.post("/api/crm/contacts/", {"name": f"C{i}"}, format="json").status_code == 201
+    r = c.post("/api/crm/contacts/", {"name": "C3"}, format="json")
+    assert r.status_code == 403 and "contatos" in r.json()["detail"]
+    assert Contact.objects.filter(company=company).count() == 2
+
+
+def test_knowledge_limit(setup):
+    company, plan, _, admin = setup
+    plan.features = {**plan.features, "knowledge": True}
+    plan.max_rag_mb = 1
+    plan.save()
+    c = api(admin)
+    for i in range(5):
+        ok = c.post("/api/phase4/knowledge/documents/", {"title": f"d{i}", "content": "x" * 200_000}, format="json")
+        assert ok.status_code == 201, ok.content
+    big = c.post("/api/phase4/knowledge/documents/", {"title": "b", "content": "y" * 200_000}, format="json")
+    assert big.status_code == 403 and "MB" in big.json()["detail"]
+
+
+def test_plan_rate_limit_per_company(setup):
+    from django.core.cache import cache
+    from apps.billing.limits import PlanRateThrottle
+    company, plan, _, admin = setup
+    cache.clear()
+    plan.rate_limit_per_minute = 3
+    plan.save()
+
+    class R:
+        user = admin
+    t = PlanRateThrottle()
+    assert [t.allow_request(R, None) for _ in range(5)] == [True, True, True, False, False]
+    assert 0 < t.wait() <= 60
+
+
+def test_coupon_redeem_flow(setup):
+    from apps.billing.models import Coupon
+    company, _, sub, admin = setup
+    Coupon.objects.create(code="  boas-vindas ", tokens=50_000, max_redemptions=1)
+    c = api(admin)
+    r = c.post("/api/billing/coupons/redeem/", {"code": "Boas-Vindas"}, format="json")
+    assert r.status_code == 200 and r.json()["tokens"] == 50_000 and r.json()["balance"] == 1_050_000
+    assert c.post("/api/billing/coupons/redeem/", {"code": "BOAS-VINDAS"}, format="json").json()["detail"] == "Sua empresa já usou este cupom."
+    assert c.post("/api/billing/coupons/redeem/", {"code": "NAOEXISTE"}, format="json").json()["detail"] == "Cupom inválido ou expirado."
+    other = Company.objects.create(name="Outra", slug="outra2")
+    Subscription.objects.create(company=other, plan=Plan.objects.get(code="starter"), status=SubscriptionStatus.ACTIVE)
+    u2 = User.objects.create_user(email="o2@o.com", password="Xx12345678!z", company=other, role="admin")
+    assert api(u2).post("/api/billing/coupons/redeem/", {"code": "BOAS-VINDAS"}, format="json").json()["detail"] == "Cupom inválido ou expirado."  # esgotado
+
+
+def test_coupon_expired_inactive_and_staff_denied(setup):
+    from apps.billing.models import Coupon
+    company, _, _, admin = setup
+    Coupon.objects.create(code="VELHO", tokens=1, valid_until=timezone.now() - timedelta(days=1), max_redemptions=5)
+    Coupon.objects.create(code="OFF", tokens=1, is_active=False, max_redemptions=5)
+    c = api(admin)
+    for code in ("VELHO", "OFF"):
+        assert c.post("/api/billing/coupons/redeem/", {"code": code}, format="json").status_code == 400
+    staff = User.objects.create_user(email="st@tok.com", password="Xx12345678!z", company=company, role="staff")
+    assert api(staff).post("/api/billing/coupons/redeem/", {"code": "VELHO"}, format="json").status_code == 403

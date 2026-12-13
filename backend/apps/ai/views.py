@@ -11,6 +11,8 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+
+from apps.billing.limits import PlanRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.audit import log_action
@@ -91,7 +93,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
 
 class SendView(APIView):
     permission_classes = [min_role("staff"), HasAIAccess]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, PlanRateThrottle]
     throttle_scope = "ai"
 
     def post(self, request):

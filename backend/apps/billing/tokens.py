@@ -394,3 +394,32 @@ def seed_catalog(*, overwrite_plans=False):
     for code, name, tokens, price in PACKAGE_CATALOG:
         TokenPackage.objects.get_or_create(code=code, defaults={"name": name, "tokens": tokens, "price": Decimal(price), "validity_days": 90})
     return len(DEFAULT_PLANS)
+
+
+class CouponError(Exception):
+    pass
+
+
+def redeem_coupon(company, user, code: str) -> int:
+    """Resgata um cupom de tokens de bônus (uma vez por empresa). Devolve a quantidade creditada."""
+    from .models import Coupon, CouponRedemption
+
+    code = (code or "").strip().upper()[:40]
+    now = timezone.now()
+    with transaction.atomic():
+        coupon = Coupon.objects.select_for_update().filter(code=code, is_active=True).first()
+        # mesma mensagem para código inexistente, vencido ou esgotado: não revela quais códigos existem
+        if coupon and CouponRedemption.objects.filter(coupon=coupon, company=company).exists():
+            raise CouponError("Sua empresa já usou este cupom.")
+        if not coupon or (coupon.valid_until and coupon.valid_until < now) or coupon.redemptions >= coupon.max_redemptions:
+            raise CouponError("Cupom inválido ou expirado.")
+        if not getattr(company, "subscription", None) or not company.subscription.is_valid:
+            raise CouponError("A empresa precisa de um plano ativo ou período de teste para resgatar cupons.")
+        wallet = _locked_wallet(company)
+        _sync_locked(wallet, company, now)
+        CouponRedemption.objects.create(coupon=coupon, company=company, user=user)
+        coupon.redemptions += 1
+        coupon.save(update_fields=["redemptions"])
+        _grant_lot(wallet, LotKind.BONUS, coupon.tokens, now + timedelta(days=coupon.validity_days), now,
+                   description=f"Cupom {coupon.code}", actor=user, metadata={"coupon": coupon.code})
+    return coupon.tokens

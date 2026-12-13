@@ -1,5 +1,5 @@
 import { Check, Minus, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { fmt, type Wallet } from "../components/TokenWidget";
@@ -42,6 +42,8 @@ export default function Plans() {
   const [yearly, setYearly] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [couponMsg, setCouponMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     api<Plan[]>("/billing/plans/").then((p) => setPlans([...p].sort((a, b) => Number(a.price_monthly) - Number(b.price_monthly)))).catch(setError);
@@ -64,6 +66,19 @@ export default function Plans() {
     } catch (e) {
       setError(e);
       setBusy("");
+    }
+  }
+
+  async function redeem(e: FormEvent) {
+    e.preventDefault();
+    setCouponMsg(null);
+    try {
+      const r = await api<{ tokens: number } & Wallet>("/billing/coupons/redeem/", { method: "POST", body: JSON.stringify({ code: coupon }) });
+      setWallet(r);
+      setCoupon("");
+      setCouponMsg({ ok: true, text: `Cupom aplicado: +${fmt(r.tokens)} tokens de bônus.` });
+    } catch (err) {
+      setCouponMsg({ ok: false, text: err instanceof ApiError ? err.message : "Não foi possível aplicar o cupom." });
     }
   }
 
@@ -181,6 +196,17 @@ export default function Plans() {
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {isAdmin && (
+        <section aria-label="Cupom">
+          <h2 className="text-lg font-semibold">Tem um cupom?</h2>
+          <form onSubmit={redeem} className="mt-3 flex max-w-md gap-2">
+            <input className="input flex-1 uppercase" placeholder="Código do cupom" aria-label="Código do cupom" value={coupon} onChange={(e) => setCoupon(e.target.value)} maxLength={40} required />
+            <button className="btn-primary">Aplicar</button>
+          </form>
+          {couponMsg && <p role="status" className={`mt-2 text-sm ${couponMsg.ok ? "text-emerald-400" : "text-red-300"}`}>{couponMsg.text}</p>}
         </section>
       )}
 

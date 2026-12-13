@@ -246,3 +246,34 @@ class PlatformGoal(models.Model):
     metric = models.CharField(max_length=30, choices=[("mrr", "MRR"), ("paying_customers", "Clientes pagantes"), ("new_customers_30d", "Novos clientes em 30 dias")], unique=True)
     target = models.DecimalField(max_digits=12, decimal_places=2)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class Coupon(models.Model):
+    """Cupom de tokens de bônus (não altera o valor cobrado). Criado pelo super admin no Django Admin."""
+
+    code = models.CharField(max_length=40, unique=True, help_text="Salvo em maiúsculas.")
+    tokens = models.PositiveBigIntegerField()
+    validity_days = models.PositiveIntegerField(default=90, help_text="Validade dos tokens depois de resgatados.")
+    max_redemptions = models.PositiveIntegerField(default=1)
+    redemptions = models.PositiveIntegerField(default=0, editable=False)
+    valid_until = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.code
+
+
+class CouponRedemption(models.Model):
+    coupon = models.ForeignKey(Coupon, on_delete=models.CASCADE, related_name="uses")
+    company = models.ForeignKey("accounts.Company", on_delete=models.CASCADE, related_name="coupon_redemptions")
+    user = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("coupon", "company"), name="coupon_once_per_company")]
