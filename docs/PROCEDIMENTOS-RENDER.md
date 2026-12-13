@@ -1,0 +1,78 @@
+# Procedimentos manuais no Render (auditoria P0)
+
+Nada aqui é aplicado automaticamente. Faça na ordem. Nenhum valor de segredo deve ser colado em chat, issue ou commit.
+
+## 1. Antes de fazer o merge: confira as variáveis do backend
+
+Depois do merge, o servidor passa a usar `config.production` sozinho (quando `DJANGO_DEBUG` não está ligado). Se faltar algo,
+o deploy **falha com a lista completa do que falta** e o Render mantém a versão anterior no ar.
+
+| Variável | Regra |
+|---|---|
+| `DJANGO_SECRET_KEY` | 50+ caracteres aleatórios |
+| `DJANGO_ALLOWED_HOSTS` | domínios do backend, separados por vírgula, sem `*`. O host `onrender.com` do próprio serviço é adicionado sozinho |
+| `DATABASE_URL` | PostgreSQL (Neon) |
+| `CREDENTIALS_ENCRYPTION_KEY` | chave Fernet válida (a mesma de hoje; trocar impede ler chaves de IA já salvas) |
+| `CORS_ALLOWED_ORIGINS` | só `https://`, sem barra no final (ex.: `https://wtx-intelligence.onrender.com`) |
+| `DJANGO_DEBUG` | **apague** a variável (o Render recusa DEBUG ligado) |
+| `AI_RUN_INLINE` | **apague**. Em produção a IA agora usa a fila no PostgreSQL e ignora esta variável |
+
+Como gerar uma `DJANGO_SECRET_KEY` nova (rode no seu computador): `python -c "import secrets; print(secrets.token_urlsafe(64))"`.
+Trocar a chave desloga todo mundo uma vez; é esperado.
+
+## 2. Migrations e deploy
+
+O Start Command atual já roda `python manage.py migrate --noinput` antes do Gunicorn. Este PR traz duas migrations novas
+(`ai.0004_execution_queue`: duas colunas e um índice; `core.0002_cache_table`: tabela `wtx_cache`). Elas não apagam dados.
+Não mude o Start Command: o `gunicorn.conf.py` é lido sozinho (gthread, 4 threads, timeout 120 s).
+
+Variáveis opcionais: `WEB_CONCURRENCY` (padrão 1, ideal para 512 MB), `GUNICORN_THREADS` (4), `GUNICORN_TIMEOUT` (120),
+`AI_WORKER_THREADS` (2), `AI_STALE_SECONDS` (120).
+
+## 3. Verificar depois do deploy
+
+1. No log do Render: `Using worker: gthread` e nenhuma linha `RuntimeError: Configuração de produção incompleta`.
+2. Entre, peça algo ao Assistente de IA: a resposta aparece em segundos (o status passa de `queued` para `completed`).
+3. Recarregue a página (F5): você continua logado.
+4. Opcional: `POST /api/auth/email-test/` como super admin confirma o envio de e-mail.
+
+## 4. Cabeçalhos de segurança do site (static site do Render)
+
+Static site → Settings → Headers. Adicione (Path `/*`):
+
+| Header | Valor |
+|---|---|
+| `X-Frame-Options` | `DENY` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` |
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:` |
+
+Esta política foi testada com o build real: 0 violações navegando em 12 telas (login, funil, clientes, agenda, IA, BI,
+integrações, site, configurações, planos). Ela não afeta o `wtx-chat.js` nos sites dos clientes (CSP vale para o documento
+que a envia, não para o script). Se algum dia o site carregar fontes ou scripts de outro domínio, inclua esse domínio.
+
+Também confirme em Redirects/Rewrites: `/*` → `/index.html` (Rewrite).
+
+## 5. Cookie de sessão (F5 sem deslogar)
+
+Já funciona sem configurar nada: o navegador recebe um cookie `HttpOnly` e a sessão sobrevive ao recarregar.
+Como front e API estão em subdomínios de `onrender.com` (sites diferentes), o cookie usa `SameSite=None; Secure`.
+Navegadores que bloqueiam cookies de terceiros (Safari) continuam funcionando como antes, só sem a restauração no F5.
+
+Quando você usar domínio próprio com os dois lados no mesmo domínio (ex.: `app.wtxdigital.com.br` e `api.wtxdigital.com.br`):
+defina `REFRESH_COOKIE_SAMESITE=Lax` e, depois de testar, `REFRESH_COOKIE_ONLY=1` (o JavaScript deixa de receber o refresh token).
+
+## 6. Limites por IP atrás do proxy
+
+`DRF_NUM_PROXIES` (padrão 1) diz quantos proxies confiáveis existem na frente do app. Se o log de segurança mostrar o mesmo IP
+para usuários diferentes, aumente para 2; se aceitar IP forjado, diminua. Confira com `POST /api/auth/login/` errado e veja o IP
+registrado no log de auditoria.
+
+## 7. Ainda manuais (fora do código)
+
+- Trocar a senha do banco no Neon e atualizar `DATABASE_URL`.
+- Remover `DJANGO_SUPERUSER_PASSWORD` depois do primeiro login.
+- Gerar a chave de API v3 da Brevo (`xkeysib-…`) e colocar só no Render.
+- Worker dedicado (opcional, plano pago): serviço separado com `python manage.py run_ai_worker` e, no web, `AI_BACKGROUND_WORKER=0`.
+- Redis (opcional): defina `REDIS_URL`; o cache e a fila do Celery passam a usá-lo (`AI_EXECUTION_BACKEND=celery`).

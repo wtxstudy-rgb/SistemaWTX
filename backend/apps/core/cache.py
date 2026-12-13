@@ -18,5 +18,6 @@ class AtomicDatabaseCache(DatabaseCache):
             if connections[db].features.has_select_for_update:
                 # Trava a linha até o fim da transação: incrementos simultâneos entram na fila em vez de se perderem.
                 with connections[db].cursor() as cursor:
-                    cursor.execute(f"SELECT cache_key FROM {table} WHERE cache_key = %s FOR UPDATE", [made_key])  # noqa: S608
+                    # Seguro: a tabela vem de CACHES (confiável) e é escapada por quote_name; a chave é parâmetro.
+                    cursor.execute(f"SELECT cache_key FROM {table} WHERE cache_key = %s FOR UPDATE", [made_key])  # noqa: S608  # nosec B608
             return super().incr(key, delta=delta, version=version)

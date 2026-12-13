@@ -119,6 +119,14 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o]
+# Cookie HttpOnly do refresh token (ver apps/accounts/session_cookie.py). Só origens da lista acima recebem credenciais.
+CORS_ALLOW_CREDENTIALS = True
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "x-wtx-session")
+REFRESH_COOKIE_SECURE = not DEBUG
+REFRESH_COOKIE_SAMESITE = os.environ.get("REFRESH_COOKIE_SAMESITE", "Lax" if DEBUG else "None")
+REFRESH_COOKIE_ONLY = env_bool("REFRESH_COOKIE_ONLY", False)
 
 # Quantos proxies confiáveis ficam entre o cliente e o Django (nginx do compose = 1; com proxy TLS na frente = 2).
 # O DRF usa isso para achar o IP real em X-Forwarded-For. Sem isso, o cliente forja o cabeçalho e burla o limite de requisições.

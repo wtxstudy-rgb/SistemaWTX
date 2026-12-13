@@ -15,15 +15,22 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.core.audit import client_ip, log_action
 from apps.billing.services import start_trial
 from apps.core.permissions import IsCompanyAdmin
 
 from .models import User
+from .session_cookie import (
+    apply_to_response,
+    clear_refresh_cookie,
+    cookie_value,
+    revoke_user_sessions,
+    wants_cookie,
+)
 from .serializers import CompanyUserSerializer, LoginSerializer, RegisterCompanySerializer, UserSerializer
 
 
@@ -52,6 +59,7 @@ class LoginView(TokenObtainPairView):
         if response.status_code == 200:
             user = User.objects.filter(email=str(request.data.get("email", "")).lower()).first()
             log_action("auth.login", request=request, user=user)
+            apply_to_response(request, response)
         return response
 
     FAILURE_ALERT_THRESHOLD = 5   # falhas seguidas no mesmo e-mail...
@@ -87,10 +95,12 @@ class RegisterCompanyView(APIView):
         refresh = RefreshToken.for_user(user)
         refresh["role"] = user.role
         refresh["company_id"] = user.company_id
-        return Response(
+        response = Response(
             {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserSerializer(user).data},
             status=status.HTTP_201_CREATED,
         )
+        apply_to_response(request, response)
+        return response
 
 
 def _reset_base_url() -> str:
@@ -157,9 +167,7 @@ class PasswordResetConfirmView(APIView):
         user.set_password(password)
         user.save(update_fields=["password"])
         # Revoga todas as sessões renováveis anteriores após a troca de senha.
-        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
-        for outstanding in OutstandingToken.objects.filter(user=user):
-            BlacklistedToken.objects.get_or_create(token=outstanding)
+        revoke_user_sessions(user)
         log_action("auth.password_reset", user=user, company=user.company)
         return Response({"detail": "Senha redefinida com sucesso. Faça login novamente."}, status=200)
 
@@ -168,12 +176,37 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        token = request.data.get("refresh", "") or cookie_value(request)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        if wants_cookie(request):
+            clear_refresh_cookie(response)
         try:
-            RefreshToken(request.data.get("refresh", "")).blacklist()
+            RefreshToken(token).blacklist()
         except TokenError:
-            return Response({"detail": "Token inválido."}, status=status.HTTP_400_BAD_REQUEST)
+            bad = Response({"detail": "Token inválido."}, status=status.HTTP_400_BAD_REQUEST)
+            if wants_cookie(request):
+                clear_refresh_cookie(bad)
+            return bad
         log_action("auth.logout", request=request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return response
+
+
+class RefreshView(TokenRefreshView):
+    """Renova o access token. Aceita o refresh no corpo (clientes antigos) ou no cookie HttpOnly (cabeçalho X-WTX-Session)."""
+
+    def post(self, request, *args, **kwargs):
+        if not request.data.get("refresh") and cookie_value(request):
+            request._full_data = {**request.data, "refresh": cookie_value(request)}
+        try:
+            response = super().post(request, *args, **kwargs)
+        except (TokenError, InvalidToken):
+            response = Response({"detail": "Sessão expirada. Faça login novamente."}, status=status.HTTP_401_UNAUTHORIZED)
+            if wants_cookie(request):
+                clear_refresh_cookie(response)
+            return response
+        if response.status_code == 200:
+            apply_to_response(request, response)
+        return response
 
 
 class MeView(APIView):
@@ -209,6 +242,7 @@ class CompanyUserViewSet(viewsets.ModelViewSet):
             raise ValidationError("Você não pode desativar a própria conta.")
         instance.is_active = False
         instance.save(update_fields=["is_active"])
+        revoke_user_sessions(instance)
         log_action("user.deactivated", request=self.request, target=instance)
 
 

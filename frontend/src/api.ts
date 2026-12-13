@@ -1,6 +1,7 @@
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000/api";
 
-// Tokens permanecem apenas em memória. Um XSS não consegue extrair um refresh token persistido.
+// O access token fica só em memória. O refresh token também fica em memória e, em paralelo, o servidor guarda uma cópia em
+// cookie HttpOnly (que o JavaScript não lê): é ela que restaura a sessão quando a página é recarregada (F5).
 let refreshToken: string | null = null;
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
@@ -30,28 +31,57 @@ export function getRefreshToken() {
   return refreshToken;
 }
 
+// Só um aviso de que já houve login neste navegador (nenhum token): evita chamar a API à toa para quem nunca entrou.
+const HINT_KEY = "wtx-sessao";
+export function hasSessionHint(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function setSessionHint(on: boolean) {
+  try {
+    if (on) localStorage.setItem(HINT_KEY, "1");
+    else localStorage.removeItem(HINT_KEY);
+  } catch {
+    /* sem armazenamento: a sessão só vale até recarregar, como antes */
+  }
+}
+
+/** Cabeçalho e credenciais que ativam a sessão por cookie HttpOnly nas rotas de autenticação. */
+const SESSION_HEADER = { "X-WTX-Session": "cookie" };
+const isSessionCall = (path: string) => /^\/auth\/(login|register|refresh|logout)\//.test(path);
+
 export function setTokens(access: string | null, refresh?: string | null) {
   accessToken = access;
   if (refresh === null) refreshToken = null;
   else if (refresh) refreshToken = refresh;
+  if (access) setSessionHint(true);
 }
 
 export function clearTokens() {
   accessToken = null;
   refreshToken = null;
+  setSessionHint(false);
 }
 
+/** Renova o access token com o refresh em memória ou, se não houver (página recarregada), com o cookie HttpOnly. */
 async function tryRefresh(): Promise<boolean> {
-  const refresh = getRefreshToken();
-  if (!refresh) return false;
+  if (!getRefreshToken() && !hasSessionHint()) return false;
   if (!refreshing) {
+    const refresh = getRefreshToken();
     refreshing = fetch(`${API_URL}/auth/refresh/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh }),
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...SESSION_HEADER },
+      body: JSON.stringify(refresh ? { refresh } : {}),
     })
       .then(async (res) => {
-        if (!res.ok) return false;
+        if (!res.ok) {
+          if (res.status === 401) clearTokens();
+          return false;
+        }
         const data = await res.json();
         setTokens(data.access, data.refresh ?? refresh);
         return true;
@@ -78,20 +108,22 @@ function messageFrom(data: unknown, fallback: string): string {
 export async function api<T = unknown>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   // Renova com o refresh token mantido apenas em memória durante a sessão atual.
   const isCredentialCall = path.startsWith("/auth/login/") || path.startsWith("/auth/register/");
-  if (!accessToken && !isCredentialCall && getRefreshToken()) await tryRefresh();
+  if (!accessToken && !isCredentialCall && (getRefreshToken() || hasSessionHint())) await tryRefresh();
 
   const headers = new Headers(options.headers);
   if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  const sessionCall = isSessionCall(path);
+  if (sessionCall) Object.entries(SESSION_HEADER).forEach(([k, v]) => headers.set(k, v));
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...options, headers });
+    res = await fetch(`${API_URL}${path}`, { ...options, headers, ...(sessionCall ? { credentials: "include" as const } : {}) });
   } catch {
     throw new ApiError(0, "Não foi possível conectar ao servidor.", null);
   }
 
-  if (res.status === 401 && retry && getRefreshToken() && (await tryRefresh())) {
+  if (res.status === 401 && retry && !sessionCall && (getRefreshToken() || hasSessionHint()) && (await tryRefresh())) {
     return api<T>(path, options, false);
   }
 
@@ -103,7 +135,7 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}, 
 
 /** Baixa um arquivo (planilha, CSV) com a sessão atual. */
 export async function apiBlob(path: string, retry = true): Promise<Blob> {
-  if (!accessToken && getRefreshToken()) await tryRefresh();
+  if (!accessToken && (getRefreshToken() || hasSessionHint())) await tryRefresh();
   const headers = new Headers();
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   let res: Response;
@@ -112,7 +144,13 @@ export async function apiBlob(path: string, retry = true): Promise<Blob> {
   } catch {
     throw new ApiError(0, "Não foi possível conectar ao servidor.", null);
   }
-  if (res.status === 401 && retry && getRefreshToken() && (await tryRefresh())) return apiBlob(path, false);
+  if (res.status === 401 && retry && (getRefreshToken() || hasSessionHint()) && (await tryRefresh())) return apiBlob(path, false);
   if (!res.ok) throw new ApiError(res.status, "Não foi possível gerar o arquivo.", null);
   return res.blob();
+}
+
+/** Tenta recuperar a sessão ao abrir/recarregar a página (cookie HttpOnly). Devolve true se há sessão. */
+export async function restoreSession(): Promise<boolean> {
+  if (accessToken) return true;
+  return tryRefresh();
 }
