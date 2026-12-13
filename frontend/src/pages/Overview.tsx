@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import GettingStarted from "../components/GettingStarted";
 import { ErrorBanner, Empty, PageHeader, Spinner } from "../components/ui";
 import { brl, relativeTime } from "../format";
 import type { Dashboard } from "../types";
@@ -80,6 +81,7 @@ export default function Overview() {
           </div>
         }
       />
+      <GettingStarted />
       <ErrorBanner error={error} />
       {!data && !error && <Spinner />}
 

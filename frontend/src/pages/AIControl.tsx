@@ -23,7 +23,7 @@ export default function AIControl() {
   const [tab, setTab] = useState<Tab>(tabs[0]);
   return (
     <div>
-      <PageHeader title="AI Control Center" subtitle="Agentes, provedores, consumo de tokens e custos da sua empresa." />
+      <PageHeader title="Controle da IA" subtitle="Agentes, provedores, consumo de tokens e custos da sua empresa." />
       <div className="mb-5 flex gap-1 overflow-x-auto border-b border-wtx-border" role="tablist">
         {tabs.map((t) => (
           <button
@@ -459,7 +459,7 @@ function ActivityTab() {
       setLoadingId(null);
     }
   }
-  if (data.results.length === 0) return <Empty>Nenhuma execução ainda. Converse no WTX AI Chat para ver o histórico aqui.</Empty>;
+  if (data.results.length === 0) return <Empty>Nenhuma execução ainda. Converse no Assistente de IA para ver o histórico aqui.</Empty>;
   return (
     <div className="space-y-4">
       <ErrorBanner error={err} />
