@@ -1,11 +1,11 @@
 from django.contrib import admin
 
-from .models import BillingAuditLog, BillingEvent, Plan, Subscription
+from .models import BillingAuditLog, BillingEvent, ModelWeight, Plan, Subscription, TokenPackage, TokenPurchase, TokenTransaction, TokenWallet
 
 
 @admin.register(Plan)
 class PlanAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "price_monthly", "max_users", "ai_monthly_token_limit", "is_active")
+    list_display = ("name", "code", "price_monthly", "price_yearly", "max_users", "ai_monthly_token_limit", "is_active")
     list_filter = ("is_active",)
     search_fields = ("code", "name")
 
@@ -49,3 +49,45 @@ class BillingAuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(ModelWeight)
+class ModelWeightAdmin(admin.ModelAdmin):
+    list_display = ("provider", "model", "weight", "note", "updated_at")
+    search_fields = ("model",)
+
+
+@admin.register(TokenPackage)
+class TokenPackageAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "tokens", "price", "validity_days", "is_active")
+
+
+@admin.register(TokenWallet)
+class TokenWalletAdmin(admin.ModelAdmin):
+    list_display = ("company", "cycle_start", "cycle_end", "cycle_allotment")
+    readonly_fields = [f.name for f in TokenWallet._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(TokenTransaction)
+class TokenTransactionAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "wallet", "kind", "amount", "balance_after", "model")
+    list_filter = ("kind",)
+    readonly_fields = [f.name for f in TokenTransaction._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TokenPurchase)
+class TokenPurchaseAdmin(admin.ModelAdmin):
+    list_display = ("company", "package", "price", "status", "created_at", "paid_at")
+    list_filter = ("status",)

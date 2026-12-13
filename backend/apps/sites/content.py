@@ -88,7 +88,7 @@ def _record_usage(company, user, candidate, result, ok, error=""):
     AgentRun.objects.create(
         company=company, execution=execution, agent=AgentCode.CREATIVE, phase="quick", step=0, task="Gerar site",
         status=RunStatus.COMPLETED if ok else RunStatus.FAILED, provider=candidate.provider.code, model=result.model if result else candidate.model,
-        input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=cost, cost_known=known, error=error[:500],
+        input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=cost, cost_known=known, own_key=candidate.credential_id is not None, error=error[:500],
     )
 
 

@@ -115,6 +115,49 @@ def start_checkout(subscription, plan, payer_email):
     return url
 
 
+def create_preference(purchase):
+    """Checkout Pro de pagamento único para um pacote de tokens. `external_reference` = ID da compra."""
+    body = {
+        "items": [{"title": f"{purchase.package.name} — WTX", "quantity": 1, "currency_id": "BRL", "unit_price": float(purchase.price)}],
+        "external_reference": f"tokens:{purchase.pk}",
+        "back_urls": {"success": settings.BILLING_BACK_URL, "failure": settings.BILLING_BACK_URL, "pending": settings.BILLING_BACK_URL},
+    }
+    if settings.BILLING_NOTIFICATION_URL:
+        body["notification_url"] = settings.BILLING_NOTIFICATION_URL
+    data = _call("POST", "/checkout/preferences", body)
+    url = data.get("init_point")
+    if not url:
+        raise MercadoPagoError("Resposta inesperada do Mercado Pago.")
+    purchase.external_id = str(data.get("id", ""))[:100]
+    purchase.save(update_fields=["external_id"])
+    return url
+
+
+def get_payment(pid):
+    return _call("GET", f"/v1/payments/{_safe_id(pid)}")
+
+
+def process_payment(payment_id):
+    """Confirma a compra de tokens a partir do estado real do pagamento no Mercado Pago (nunca do payload do webhook)."""
+    from .models import TokenPurchase
+    from .tokens import confirm_purchase
+
+    payment = get_payment(payment_id)
+    ref = str(payment.get("external_reference") or "")
+    if payment.get("status") != "approved" or not ref.startswith("tokens:"):
+        return {"matched": False}
+    try:
+        purchase = TokenPurchase.objects.get(pk=int(ref.split(":", 1)[1]))
+    except (TokenPurchase.DoesNotExist, ValueError):
+        return {"matched": False}
+    try:
+        credited = confirm_purchase(purchase.pk, paid_amount=payment.get("transaction_amount"), external_id=str(payment_id))
+    except ValueError:
+        log.warning("mercadopago: valor do pagamento %s não confere com a compra %s", payment_id, purchase.pk)
+        return {"matched": False, "amount_mismatch": True}
+    return {"matched": True, "credited": credited}
+
+
 def verify_signature(*, signature, request_id, data_id, now=None):
     """x-signature: 'ts=<n>,v1=<hmac>' sobre 'id:<data.id>;request-id:<x-request-id>;ts:<ts>;' (partes ausentes são omitidas)."""
     secret = settings.MERCADOPAGO_WEBHOOK_SECRET
@@ -189,6 +232,15 @@ def sync_from_preapproval(pid):
 def process_notification(*, topic, data_id, event_key):
     """Idempotente por event_key. Retorna dict com o resultado; levanta MercadoPagoError se a consulta falhar (o MP reenvia)."""
     topic = str(topic or "")
+    if topic == "payment":
+        with transaction.atomic():
+            try:
+                with transaction.atomic():
+                    BillingEvent.objects.create(provider=PROVIDER, event_id=event_key[:200], event_type="payment", payload={"data_id": str(data_id)[:80]}, processed_at=timezone.now())
+            except IntegrityError:
+                return {"received": True, "duplicate": True}
+            result = process_payment(data_id)
+        return {"received": True, "duplicate": False, **result}
     if topic not in ("subscription_preapproval", "subscription_authorized_payment", "preapproval", "authorized_payment"):
         return {"received": True, "ignored": True}
     with transaction.atomic():

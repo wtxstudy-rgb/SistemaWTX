@@ -93,8 +93,12 @@ def candidates_for(company, agent_cfg: AgentConfig | None = None) -> list[Candid
 
     # IA da WTX: só para quem paga (assinatura ativa; o período de teste não usa a chave da plataforma).
     # Entra depois das chaves da própria empresa, como reserva. O uso conta na franquia do plano.
-    if is_paying(company):
-        result.extend(platform_candidates())
+    if is_paying(company) and can_use_platform_ai(company):
+        plan = plan_for(company)
+        limit = plan.max_model_weight if plan else 0
+        from apps.billing.tokens import weight_for
+
+        result.extend(c for c in platform_candidates() if weight_for(c.provider.code, c.model) <= limit)
 
     if settings.AI_ALLOW_MOCK:
         mock_model = (agent_cfg.model if agent_cfg and preferred == "mock" and agent_cfg.model else "") or "wtx-mock-1"
@@ -120,6 +124,17 @@ def is_paying(company) -> bool:
 
     subscription = getattr(company, "subscription", None)
     return bool(subscription and subscription.is_valid and subscription.status == SubscriptionStatus.ACTIVE)
+
+
+def can_use_platform_ai(company) -> bool:
+    """A IA da WTX só roda enquanto a carteira de tokens tem saldo."""
+    from apps.billing.tokens import can_use_platform
+
+    return can_use_platform(company)
+
+
+def has_own_key(company) -> bool:
+    return ProviderCredential.objects.for_company(company).filter(is_enabled=True).exclude(api_key_encrypted="").exists()
 
 
 def has_ai_access(company) -> bool:
@@ -156,8 +171,11 @@ def check_monthly_limits(company) -> None:
     if plan is None or plan.ai_monthly_token_limit <= 0:
         raise LimitExceeded("O plano da empresa não inclui inteligência artificial.")
     used = usage_totals(company)
-    if used["tokens"] >= plan.ai_monthly_token_limit:
-        raise LimitExceeded("A franquia mensal de IA do plano foi esgotada.")
+    from apps.billing.tokens import balance
+
+    # Quem tem chave própria não depende dos tokens da WTX; os demais precisam de saldo na carteira.
+    if balance(company) <= 0 and not has_own_key(company):
+        raise LimitExceeded("A franquia de tokens de IA do plano acabou. Compre um pacote extra ou faça upgrade na página de planos.")
     cost_limit = get_ai_settings(company).monthly_cost_limit_usd
     if cost_limit is not None and used["cost_usd"] >= cost_limit:
         raise LimitExceeded("O limite mensal de custo de IA configurado foi atingido.")

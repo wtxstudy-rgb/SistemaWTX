@@ -267,7 +267,7 @@ class Orchestrator:
             status=RunStatus.COMPLETED if outcome.ok else RunStatus.FAILED,
             provider=outcome.provider, model=outcome.model, fallback_from=outcome.fallback_from,
             input_tokens=outcome.input_tokens, output_tokens=outcome.output_tokens, cost_usd=cost, cost_known=known,
-            duration_ms=outcome.duration_ms, output=outcome.text, error=outcome.error[:500],
+            own_key=outcome.credential_id is not None, duration_ms=outcome.duration_ms, output=outcome.text, error=outcome.error[:500],
         )
         self.ex.total_input_tokens += outcome.input_tokens
         self.ex.total_output_tokens += outcome.output_tokens
