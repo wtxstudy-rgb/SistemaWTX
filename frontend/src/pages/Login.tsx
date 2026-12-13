@@ -23,14 +23,12 @@ function AppleMark() {
   );
 }
 
-/** Fundo escuro com as linhas azuis de néon da identidade WTX (só CSS, sem imagem pesada). */
+/** Foto de fundo da identidade WTX com um véu escuro para o formulário continuar legível. */
 function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-[#05070c]">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(47,107,255,0.22),transparent_55%),radial-gradient(ellipse_at_90%_85%,rgba(47,107,255,0.14),transparent_50%)]" />
-      <div className="absolute -right-24 -top-10 h-[130%] w-1 rotate-[28deg] bg-wtx-blue shadow-[0_0_24px_6px_rgba(47,107,255,0.7)]" />
-      <div className="absolute -right-6 top-24 h-[70%] w-px rotate-[28deg] bg-wtx-blue/60 shadow-[0_0_14px_3px_rgba(47,107,255,0.45)]" />
-      <div className="absolute -left-10 bottom-0 h-40 w-72 rounded-full bg-wtx-blue/10 blur-3xl" />
+      <div className="absolute inset-0 bg-cover bg-[position:75%_center] bg-no-repeat" style={{ backgroundImage: "url(/login-bg.jpg)" }} />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#05070c]/55 via-[#05070c]/35 to-[#05070c]/70" />
     </div>
   );
 }
