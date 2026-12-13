@@ -61,9 +61,12 @@ CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 CORS_ALLOWED_ORIGINS = [o.strip() for o in required("CORS_ALLOWED_ORIGINS").split(",") if o.strip()]
 # Recuperação de senha só é habilitada em produção com SMTP e URL frontend explícitos.
-EMAIL_HOST = required("EMAIL_HOST")
-EMAIL_HOST_USER = required("EMAIL_HOST_USER")
-EMAIL_HOST_PASSWORD = required("EMAIL_HOST_PASSWORD")
+if EMAIL_BACKEND.endswith("BrevoEmailBackend"):  # envio por API HTTPS (serviços free bloqueiam SMTP)
+    BREVO_API_KEY = required("BREVO_API_KEY")
+else:
+    EMAIL_HOST = required("EMAIL_HOST")
+    EMAIL_HOST_USER = required("EMAIL_HOST_USER")
+    EMAIL_HOST_PASSWORD = required("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = required("DEFAULT_FROM_EMAIL")
 PASSWORD_RESET_FRONTEND_URL = required("PASSWORD_RESET_FRONTEND_URL")
 if not PASSWORD_RESET_FRONTEND_URL.startswith("https://"):

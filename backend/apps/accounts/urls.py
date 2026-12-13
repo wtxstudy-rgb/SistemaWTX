@@ -7,7 +7,7 @@ from .views import (
     LoginView,
     LogoutView,
     MeView,
-    PasswordResetConfirmView,
+    PasswordResetConfirmView, EmailTestView,
     PasswordResetRequestView,
     RegisterCompanyView,
 )
@@ -21,6 +21,7 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
     path("register/", RegisterCompanyView.as_view(), name="register"),
     path("password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path("email-test/", EmailTestView.as_view(), name="email-test"),
     path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("me/", MeView.as_view(), name="me"),
     path("", include(router.urls)),
