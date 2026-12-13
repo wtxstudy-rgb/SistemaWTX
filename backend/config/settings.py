@@ -122,6 +122,23 @@ CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http:
 
 # Quantos proxies confiáveis ficam entre o cliente e o Django (nginx do compose = 1; com proxy TLS na frente = 2).
 # O DRF usa isso para achar o IP real em X-Forwarded-For. Sem isso, o cliente forja o cabeçalho e burla o limite de requisições.
+# Cache compartilhado entre processos e reinícios (contadores de limite, estado do OAuth da OpenRouter etc.):
+#   REDIS_URL definido -> Redis; senão em produção -> tabela `wtx_cache` no PostgreSQL; em DEBUG -> memória local.
+if os.environ.get("REDIS_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": os.environ["REDIS_URL"]}}
+elif DEBUG:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "apps.core.cache.AtomicDatabaseCache",
+            "LOCATION": "wtx_cache",
+            "OPTIONS": {"MAX_ENTRIES": 50000, "CULL_FREQUENCY": 4},
+        }
+    }
+# Memória do processo, só para os limites genéricos que rodam em toda requisição (ver apps/core/throttles.py).
+CACHES["local"] = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "wtx-local"}
+
 DRF_NUM_PROXIES = int(os.environ.get("DRF_NUM_PROXIES", "1"))
 
 REST_FRAMEWORK = {
@@ -129,8 +146,8 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_THROTTLE_CLASSES": (
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttles.LocalAnonRateThrottle",
+        "apps.core.throttles.LocalUserRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",

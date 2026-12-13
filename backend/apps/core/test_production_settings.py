@@ -30,7 +30,7 @@ def run(code, env):
 SHOW = (
     "import json;from django.conf import settings as s;"
     "print(json.dumps({'debug':s.DEBUG,'ssl':s.SECURE_SSL_REDIRECT,'inline':s.AI_RUN_INLINE,'hosts':s.ALLOWED_HOSTS,"
-    "'mock':s.AI_ALLOW_MOCK,'mod':s.SETTINGS_MODULE,'hsts':s.SECURE_HSTS_SECONDS}))"
+    "'mock':s.AI_ALLOW_MOCK,'mod':s.SETTINGS_MODULE,'cache':s.CACHES['default']['BACKEND'],'hsts':s.SECURE_HSTS_SECONDS}))"
 )
 
 
@@ -41,6 +41,7 @@ def test_wsgi_uses_production_when_not_debug():
 
     d = json.loads(r.stdout.strip().splitlines()[-1])
     assert d["mod"] == "config.production" and d["debug"] is False and d["ssl"] is True
+    assert d["cache"] == "apps.core.cache.AtomicDatabaseCache"  # sem Redis: cache compartilhado e persistente no banco
     assert d["inline"] is False and d["mock"] is False and d["hsts"] >= 31536000
     assert "api.exemplo.com.br" in d["hosts"] and "wtx.onrender.com" in d["hosts"]
 
@@ -75,3 +76,9 @@ def test_plain_http_cors_origin_is_rejected():
 def test_wildcard_host_is_rejected():
     r = run("import config.wsgi", valid_env(DJANGO_ALLOWED_HOSTS="*"))
     assert r.returncode != 0 and "sem '*'" in r.stderr
+
+
+def test_redis_is_used_when_available():
+    r = run("import config.wsgi;" + SHOW, valid_env(REDIS_URL="redis://localhost:6379/1"))
+    assert r.returncode == 0, r.stderr[-400:]
+    assert "RedisCache" in r.stdout
