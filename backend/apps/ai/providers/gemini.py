@@ -7,7 +7,7 @@ from .http import post_json
 class GeminiProvider(Provider):
     code = "gemini"
     label = "Google (Gemini)"
-    default_model = "gemini-2.5-flash"
+    default_model = "gemini-3.5-flash-lite"
     base = "https://generativelanguage.googleapis.com/v1beta/models"
 
     def chat(self, *, api_key, model, system, user, max_tokens):

@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { MENU } from "../menu";
 import Logo from "./Logo";
+import TokenWidget from "./TokenWidget";
 
 const ROLE_LABEL: Record<string, string> = {
   admin: "Administrador",
@@ -57,6 +58,7 @@ export default function Layout() {
           </li>
         ))}
       </ul>
+      {!user?.is_platform_admin && <TokenWidget />}
       <div className="border-t border-wtx-border/70 p-3">
         <div className="flex items-center gap-3 rounded-ctl px-2 py-2">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-wtx-raised text-xs font-semibold text-wtx-blue-text" aria-hidden>

@@ -20,6 +20,7 @@ const Overview = lazy(() => import("./pages/Overview"));
 const AIChat = lazy(() => import("./pages/AIChat"));
 const AIControl = lazy(() => import("./pages/AIControl"));
 import Settings from "./pages/Settings";
+const Plans = lazy(() => import("./pages/Plans"));
 const SitePage = lazy(() => import("./pages/Site"));
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -59,8 +60,9 @@ export default function App() {
             <Route path="/integracoes" element={<Integrations />} />
             <Route path="/meu-site" element={<Suspense fallback={<Spinner />}><SitePage /></Suspense>} />
             <Route path="/plano" element={<Billing />} />
+            <Route path="/planos" element={<Suspense fallback={<Spinner />}><Plans /></Suspense>} />
             <Route path="/admin-wtx" element={<PlatformBilling />} />
-            {MENU.filter((m) => m.phase > 1 && !["/atendimento", "/automacoes", "/bi", "/conhecimento", "/plano", "/integracoes"].includes(m.path)).map((m) => (
+            {MENU.filter((m) => m.phase > 1 && !["/atendimento", "/automacoes", "/bi", "/conhecimento", "/plano", "/planos", "/integracoes"].includes(m.path)).map((m) => (
               <Route key={m.path} path={m.path} element={<ComingSoon />} />
             ))}
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -155,6 +155,7 @@ class AgentRun(TenantModel):
     output_tokens = models.PositiveIntegerField(default=0)
     cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     cost_known = models.BooleanField(default=False)
+    own_key = models.BooleanField(default=False, help_text="Usou a chave do próprio cliente (não consome tokens da WTX).")
     duration_ms = models.PositiveIntegerField(default=0)
     output = models.TextField(blank=True)
     error = models.CharField(max_length=500, blank=True)

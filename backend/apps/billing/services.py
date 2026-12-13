@@ -26,8 +26,18 @@ DEFAULT_PLANS = [
 
 
 def ensure_default_plans():
+    from .tokens import PLAN_CATALOG
+
     for data in DEFAULT_PLANS:
-        Plan.objects.get_or_create(code=data["code"], defaults=data)
+        values = {k: v for k, v in PLAN_CATALOG.get(data["code"], {}).items() if k != "name"}
+        Plan.objects.get_or_create(code=data["code"], defaults={**data, **values})
+    from .models import TokenPackage
+
+    if not TokenPackage.objects.exists():
+        from .tokens import PACKAGE_CATALOG
+
+        for code, name, tokens, price in PACKAGE_CATALOG:
+            TokenPackage.objects.get_or_create(code=code, defaults={"name": name, "tokens": tokens, "price": price, "validity_days": 90})
 
 
 def start_trial(company):
