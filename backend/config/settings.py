@@ -13,6 +13,8 @@ def env_bool(name, default=False):
 
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
+if DEBUG and os.environ.get("RENDER"):  # a plataforma Render define RENDER=true
+    raise RuntimeError("DJANGO_DEBUG não pode estar ligado no Render: remova a variável.")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
@@ -154,6 +156,15 @@ SIMPLE_JWT = {
 CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
+
+# Como as execuções de IA são processadas:
+#   "database": fila na própria tabela de execuções (PostgreSQL); threads de worker no processo web ou o comando
+#               `run_ai_worker`. Não exige Redis nem serviço extra (funciona no Render grátis).
+#   "celery":   Celery + Redis (padrão quando REDIS_URL existe).
+AI_EXECUTION_BACKEND = os.environ.get("AI_EXECUTION_BACKEND", "celery" if os.environ.get("REDIS_URL") else "database")
+AI_BACKGROUND_WORKER = env_bool("AI_BACKGROUND_WORKER", True)  # threads de worker dentro do processo web
+AI_WORKER_THREADS = int(os.environ.get("AI_WORKER_THREADS", "2"))
+AI_STALE_SECONDS = int(os.environ.get("AI_STALE_SECONDS", "120"))  # sem batimento por tanto tempo = worker morreu
 
 # --- Inteligência artificial ---
 # Provedor simulado ("Simulado, sem custo"): útil para desenvolvimento e testes. Em produção, deixe desligado
