@@ -93,6 +93,17 @@ class RegisterCompanyView(APIView):
         )
 
 
+def _reset_base_url() -> str:
+    """URL da página de recuperação. Se não for configurada, usa a primeira origem HTTPS confiável do CORS."""
+    explicit = getattr(settings, "PASSWORD_RESET_FRONTEND_URL", "").rstrip("/")
+    if explicit:
+        return explicit
+    for origin in getattr(settings, "CORS_ALLOWED_ORIGINS", []):
+        if origin.startswith("https://"):
+            return origin.rstrip("/") + "/recuperar-senha"
+    return ""
+
+
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -105,7 +116,7 @@ class PasswordResetRequestView(APIView):
         if user:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
-            base = getattr(settings, "PASSWORD_RESET_FRONTEND_URL", "").rstrip("/")
+            base = _reset_base_url()
             if base:
                 link = f"{base}#uid={uid}&token={token}"
                 try:
@@ -116,6 +127,8 @@ class PasswordResetRequestView(APIView):
                     )
                 except Exception:
                     security_log.exception("Falha ao enviar e-mail de recuperação de senha.")
+            else:
+                security_log.error("Recuperação de senha sem URL do frontend: defina PASSWORD_RESET_FRONTEND_URL.")
         return Response({"detail": "Se o e-mail estiver cadastrado, você receberá instruções para redefinir a senha."}, status=200)
 
 
@@ -197,3 +210,21 @@ class CompanyUserViewSet(viewsets.ModelViewSet):
         instance.is_active = False
         instance.save(update_fields=["is_active"])
         log_action("user.deactivated", request=self.request, target=instance)
+
+
+class EmailTestView(APIView):
+    """Super admin: envia um e-mail de teste para o próprio endereço e mostra o motivo se falhar (sem segredos)."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        if not getattr(request.user, "is_platform_admin", False):
+            return Response({"detail": "Acesso restrito."}, status=403)
+        try:
+            send_mail("Teste de e-mail — WTX Intelligence", "Se você recebeu esta mensagem, o envio de e-mail está funcionando.",
+                      settings.DEFAULT_FROM_EMAIL, [request.user.email], fail_silently=False)
+        except Exception as exc:  # noqa: BLE001 — o motivo é útil ao dono; não contém chaves
+            return Response({"ok": False, "detail": f"Falha ao enviar: {exc.__class__.__name__}: {str(exc)[:200]}",
+                             "reset_url": bool(_reset_base_url())}, status=200)
+        return Response({"ok": True, "detail": f"E-mail de teste enviado para {request.user.email}.", "reset_url": bool(_reset_base_url())})
