@@ -238,3 +238,11 @@ class TokenPurchase(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class PlatformGoal(models.Model):
+    """Meta de negócio da plataforma, definida pelo super admin."""
+
+    metric = models.CharField(max_length=30, choices=[("mrr", "MRR"), ("paying_customers", "Clientes pagantes"), ("new_customers_30d", "Novos clientes em 30 dias")], unique=True)
+    target = models.DecimalField(max_digits=12, decimal_places=2)
+    updated_at = models.DateTimeField(auto_now=True)

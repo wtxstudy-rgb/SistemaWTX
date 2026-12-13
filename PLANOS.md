@@ -1,6 +1,10 @@
 # PLANOS.md — Planos, tokens e preços da WTX (proposta para aprovação)
 
-> **Status: PROPOSTA. Nada disso está implementado.** Valores sujeitos à aprovação do dono do produto antes de qualquer código (Etapas 3–6 do roadmap).
+> **Status: valores aprovados pelo dono do produto e implementados** (Etapas 3 a 5, PR `feature/planos-tokens`). Os preços, limites, pesos e pacotes ficam no banco e podem ser ajustados no Django Admin (`Plans`, `Model weights`, `Token packages`) sem mexer no código.
+>
+> **Já funciona:** planos com preço mensal/anual, carteira de tokens com extrato imutável, pesos por modelo, bloqueio em 100% e alerta por e-mail em 80%/100%, pacotes extras (Mercado Pago), página `/planos`, saldo no menu e `/admin/inteligencia`.
+> **Ainda só informativo (sem bloqueio no código):** limites de agentes, contatos, armazenamento da base de conhecimento, integrações, sites e chamadas por minuto.
+> **Não feito:** cupons, onboarding, white-label, API pública, central de ajuda, LGPD (Etapa 6).
 > Pesquisa feita em 12/12/2026. Câmbio de planejamento: **US$ 1 = R$ 5,70** (dólar entre R$ 5,56 e R$ 5,70 na semana). Os valores de concorrentes são públicos, mas parte veio de blogs de terceiros (marcado com ⚠) e deve ser reconferida no site oficial antes de qualquer decisão comercial.
 
 ---

@@ -61,26 +61,26 @@ export default function Login() {
     }
   }
 
-  const pill = "w-full rounded-full border border-[#2a3a5c] bg-[#0b1220]/80 px-5 py-4 text-base text-wtx-text placeholder:text-wtx-muted outline-none transition focus:border-wtx-blue focus:shadow-[0_0_0_3px_rgba(47,107,255,0.25)]";
+  const pill = "w-full rounded-full border border-[#2a3a5c] bg-[#0b1220]/80 px-5 py-3 text-base text-wtx-text placeholder:text-wtx-muted outline-none transition focus:border-wtx-blue focus:shadow-[0_0_0_3px_rgba(47,107,255,0.25)]";
 
   return (
-    <div className="relative flex min-h-full items-center justify-center px-5 py-10">
+    <div className="fixed inset-0 flex items-center justify-center overflow-hidden px-5">
       <Backdrop />
       <div className="relative w-full max-w-sm">
         <div className="flex flex-col items-center text-center">
-          <img src="/logo.png" alt="WTX" width={96} height={96} draggable={false} className="select-none" />
-          <div className="mt-2 text-[34px] font-semibold leading-none tracking-tight"><span className="font-bold">WTX</span> <span className="font-light">Intelligence</span></div>
-          <div className="mt-3 text-[13px] uppercase tracking-[0.42em] text-wtx-muted">Beyond Technology</div>
+          <img src="/logo.png" alt="WTX" width={72} height={72} draggable={false} className="select-none [@media(max-height:720px)]:h-14 [@media(max-height:720px)]:w-14" />
+          <div className="mt-1 text-[30px] font-semibold leading-none tracking-tight"><span className="font-bold">WTX</span> <span className="font-light">Intelligence</span></div>
+          <div className="mt-2 text-[12px] uppercase tracking-[0.42em] [@media(max-height:720px)]:hidden text-wtx-muted">Beyond Technology</div>
         </div>
 
-        <h1 className="mt-12 text-center text-[28px] font-semibold leading-tight">
+        <h1 className="mt-6 text-center text-[26px] [@media(max-height:720px)]:mt-3 font-semibold leading-tight">
           {mode === "login" ? <>Entrar na <span className="text-[#3d8bff]">plataforma</span></> : <>Criar a conta da <span className="text-[#3d8bff]">empresa</span></>}
         </h1>
-        <p className="mt-2 text-center text-[15px] text-wtx-muted">
+        <p className="mt-1.5 text-center text-sm text-wtx-muted [@media(max-height:720px)]:hidden">
           {mode === "login" ? "Use seu e-mail para acessar sua conta de forma rápida e segura." : "Você será o administrador. O teste gratuito dura 14 dias."}
         </p>
 
-        <form onSubmit={onSubmit} className="mt-8 space-y-4">
+        <form onSubmit={onSubmit} className="mt-5 space-y-3">
           {mode === "register" && (
             <input className={pill} placeholder="Nome da empresa" aria-label="Nome da empresa" value={company} onChange={(e) => setCompany(e.target.value)} required maxLength={150} autoComplete="organization" />
           )}
@@ -110,7 +110,7 @@ export default function Login() {
           )}
 
           <button
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#3d8bff] to-[#1f5fff] py-4 text-lg font-semibold text-white shadow-[0_0_28px_rgba(47,107,255,0.55)] transition hover:brightness-110 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#3d8bff] to-[#1f5fff] py-3 text-lg font-semibold text-white shadow-[0_0_28px_rgba(47,107,255,0.55)] transition hover:brightness-110 disabled:opacity-60"
             disabled={busy}
           >
             {busy ? <Loader2 size={20} className="animate-spin" /> : null}
@@ -120,29 +120,28 @@ export default function Login() {
         </form>
 
         {mode === "login" && (
-          <Link className="mt-4 block text-center text-sm text-wtx-muted underline-offset-4 hover:text-wtx-text hover:underline" to="/recuperar-senha">
+          <Link className="mt-3 block text-center text-sm text-wtx-muted underline-offset-4 hover:text-wtx-text hover:underline" to="/recuperar-senha">
             Esqueci minha senha
           </Link>
         )}
 
-        <div className="my-6 flex items-center gap-4 text-sm text-wtx-muted" aria-hidden>
+        <div className="my-4 [@media(max-height:720px)]:my-3 flex items-center gap-4 text-sm text-wtx-muted" aria-hidden>
           <span className="h-px flex-1 bg-[#26324a]" />ou<span className="h-px flex-1 bg-[#26324a]" />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" disabled title="Em breve" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-3.5 text-left text-[13px] leading-tight opacity-60">
+          <button type="button" disabled title="Em breve" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-2.5 text-left text-[13px] leading-tight opacity-60">
             <GoogleMark />
             <span>Entrar com<br /><span className="text-[15px] font-semibold">Google</span></span>
           </button>
-          <button type="button" disabled title="Em breve" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-3.5 text-left text-[13px] leading-tight opacity-60">
+          <button type="button" disabled title="Em breve" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-2.5 text-left text-[13px] leading-tight opacity-60">
             <AppleMark />
             <span>Entrar com<br /><span className="text-[15px] font-semibold">Apple</span></span>
           </button>
         </div>
-        <p className="mt-2 text-center text-xs text-wtx-muted">Login com Google e Apple em breve.</p>
 
         <button
-          className="mt-6 block w-full text-center text-sm text-wtx-muted underline-offset-4 hover:text-wtx-text hover:underline"
+          className="mt-4 block w-full text-center text-sm text-wtx-muted underline-offset-4 hover:text-wtx-text hover:underline"
           onClick={() => {
             setMode(mode === "login" ? "register" : "login");
             setError(null);
@@ -151,7 +150,7 @@ export default function Login() {
           {mode === "login" ? "Ainda não tem conta? Cadastre sua empresa" : "Já tem conta? Entrar"}
         </button>
 
-        <p className="mt-6 text-center text-[13px] leading-relaxed text-wtx-muted">
+        <p className="mt-4 text-center text-xs leading-relaxed [@media(max-height:720px)]:hidden text-wtx-muted">
           Ao continuar, você concorda com os nossos <span className="text-[#3d8bff]">Termos de Uso</span> e <span className="text-[#3d8bff]">Política de Privacidade</span>.
         </p>
       </div>

@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .token_views import PlatformTokenAdjustView, TokenCatalogView, TokenPurchaseView, TokenTransactionsView, TokenWalletView
+from .token_views import IntelligenceChatView, IntelligenceExportView, IntelligenceGoalView, IntelligenceView, PlatformTokenAdjustView, TokenCatalogView, TokenPurchaseView, TokenTransactionsView, TokenWalletView
 from .views import BillingSummaryView, BillingWebhookView, CancelSubscriptionView, CheckoutView, MercadoPagoWebhookView, MySubscriptionView, PlanViewSet, PlatformBillingView
 
 router = DefaultRouter()
@@ -19,6 +19,10 @@ urlpatterns = [
     path("tokens/transactions/", TokenTransactionsView.as_view(), name="token-transactions"),
     path("tokens/catalog/", TokenCatalogView.as_view(), name="token-catalog"),
     path("tokens/purchase/", TokenPurchaseView.as_view(), name="token-purchase"),
+    path("platform/intelligence/", IntelligenceView.as_view(), name="platform-intelligence"),
+    path("platform/intelligence/goals/", IntelligenceGoalView.as_view(), name="platform-intelligence-goals"),
+    path("platform/intelligence/export/", IntelligenceExportView.as_view(), name="platform-intelligence-export"),
+    path("platform/intelligence/chat/", IntelligenceChatView.as_view(), name="platform-intelligence-chat"),
     path("platform/tokens/adjust/", PlatformTokenAdjustView.as_view(), name="platform-token-adjust"),
     path("", include(router.urls)),
 ]
