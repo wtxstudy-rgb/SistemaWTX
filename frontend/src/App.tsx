@@ -20,6 +20,7 @@ const Overview = lazy(() => import("./pages/Overview"));
 const AIChat = lazy(() => import("./pages/AIChat"));
 const AIControl = lazy(() => import("./pages/AIControl"));
 import Settings from "./pages/Settings";
+const Intelligence = lazy(() => import("./pages/Intelligence"));
 const Plans = lazy(() => import("./pages/Plans"));
 const SitePage = lazy(() => import("./pages/Site"));
 
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="/plano" element={<Billing />} />
             <Route path="/planos" element={<Suspense fallback={<Spinner />}><Plans /></Suspense>} />
             <Route path="/admin-wtx" element={<PlatformBilling />} />
+            <Route path="/admin/inteligencia" element={<Suspense fallback={<Spinner />}><Intelligence /></Suspense>} />
             {MENU.filter((m) => m.phase > 1 && !["/atendimento", "/automacoes", "/bi", "/conhecimento", "/plano", "/planos", "/integracoes"].includes(m.path)).map((m) => (
               <Route key={m.path} path={m.path} element={<ComingSoon />} />
             ))}

@@ -100,3 +100,19 @@ export async function api<T = unknown>(path: string, options: RequestInit = {}, 
   if (!res.ok) throw new ApiError(res.status, messageFrom(data, "Erro inesperado."), data);
   return data as T;
 }
+
+/** Baixa um arquivo (planilha, CSV) com a sessão atual. */
+export async function apiBlob(path: string, retry = true): Promise<Blob> {
+  if (!accessToken && getRefreshToken()) await tryRefresh();
+  const headers = new Headers();
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { headers });
+  } catch {
+    throw new ApiError(0, "Não foi possível conectar ao servidor.", null);
+  }
+  if (res.status === 401 && retry && getRefreshToken() && (await tryRefresh())) return apiBlob(path, false);
+  if (!res.ok) throw new ApiError(res.status, "Não foi possível gerar o arquivo.", null);
+  return res.blob();
+}

@@ -1,4 +1,4 @@
-import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { BrainCircuit, LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
@@ -21,7 +21,7 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const navItems = user?.is_platform_admin ? [{ path: "/admin-wtx", label: "Admin WTX", icon: ShieldCheck }] : MENU;
+  const navItems = user?.is_platform_admin ? [{ path: "/admin-wtx", label: "Admin WTX", icon: ShieldCheck }, { path: "/admin/inteligencia", label: "Inteligência", icon: BrainCircuit }] : MENU;
 
   // fecha o menu móvel ao trocar de página
   useEffect(() => setOpen(false), [pathname]);
