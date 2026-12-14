@@ -75,3 +75,15 @@ def test_email_test_endpoint_platform_admin_only(user, settings):
     c.force_authenticate(root)
     r = c.post("/api/auth/email-test/")
     assert r.status_code == 200 and r.json()["ok"] is True and mail.outbox[-1].to == ["root@w.com"]
+
+
+def test_onboarding_checklist_reflects_real_data(user):
+    from apps.crm.models import Contact
+    c = APIClient()
+    c.force_authenticate(user)
+    r = c.get("/api/core/onboarding/").json()
+    assert r["total"] == 5 and r["done"] == 0
+    Contact.objects.create(company=user.company, name="Maria")
+    r = c.get("/api/core/onboarding/").json()
+    assert r["done"] == 1 and next(s for s in r["steps"] if s["id"] == "contact")["done"] is True
+    assert APIClient().get("/api/core/onboarding/").status_code == 401

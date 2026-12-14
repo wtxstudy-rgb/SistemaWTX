@@ -28,3 +28,33 @@ class ContextView(APIView):
                 "plan": subscription.plan.code if subscription and subscription.is_valid else None,
             }
         )
+
+
+class OnboardingView(APIView):
+    """Checklist de primeiros passos da empresa, calculado a partir dos dados reais (nada é guardado)."""
+
+    permission_classes = [IsAnyCompanyMember]
+
+    def get(self, request):
+        from apps.accounts.models import User
+        from apps.ai.models import Execution
+        from apps.crm.models import Contact
+        from apps.scheduling.models import Service
+        from apps.sites.models import Site
+
+        company = request.user.company
+        if company is None:
+            return Response({"steps": [], "done": 0, "total": 0})
+        steps = [
+            {"id": "contact", "title": "Cadastre seu primeiro cliente", "hint": "Comece pelo contato de alguém que já compra de você.",
+             "path": "/clientes", "done": Contact.objects.filter(company=company).exists()},
+            {"id": "ai", "title": "Converse com o assistente de IA", "hint": "Peça, por exemplo, um resumo do seu funil de vendas.",
+             "path": "/ai-chat", "done": Execution.objects.filter(company=company).exists()},
+            {"id": "site", "title": "Crie o site da sua empresa", "hint": "A IA monta um rascunho; você revisa antes de publicar.",
+             "path": "/meu-site", "done": Site.objects.filter(company=company).exists()},
+            {"id": "service", "title": "Cadastre um serviço na agenda", "hint": "Assim seus clientes já podem ser agendados.",
+             "path": "/agendamentos", "done": Service.objects.filter(company=company).exists()},
+            {"id": "team", "title": "Convide sua equipe", "hint": "Adicione quem vai usar o sistema com você.",
+             "path": "/configuracoes", "done": User.objects.filter(company=company, is_active=True).count() > 1},
+        ]
+        return Response({"steps": steps, "done": sum(s["done"] for s in steps), "total": len(steps)})

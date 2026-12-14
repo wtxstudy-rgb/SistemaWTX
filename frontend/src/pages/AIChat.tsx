@@ -237,7 +237,7 @@ export default function AIChat() {
   return (
     <div className="flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col lg:h-[calc(100dvh-7.5rem)]">
       <PageHeader
-        title="WTX AI Chat"
+        title="Assistente de IA"
         subtitle="Os agentes analisam e sugerem. Nada no seu negócio é alterado sem você."
         actions={
           <>
@@ -376,7 +376,7 @@ export default function AIChat() {
                     <p className="text-red-300">{execution.error}</p>
                     {execution.status === "failed" && (
                       <p className="mt-1 text-xs text-wtx-muted">
-                        {canConfigure ? <>Confira a chave e o saldo do provedor em <Link to="/ai-control" className="text-wtx-blue-text underline underline-offset-2">AI Control Center</Link>. Se houver outro provedor ativo, ele assume sozinho.</> : "Avise o administrador da empresa para conferir a chave do provedor."}
+                        {canConfigure ? <>Confira a chave e o saldo do provedor em <Link to="/ai-control" className="text-wtx-blue-text underline underline-offset-2">Controle da IA</Link>. Se houver outro provedor ativo, ele assume sozinho.</> : "Avise o administrador da empresa para conferir a chave do provedor."}
                       </p>
                     )}
                   </div>

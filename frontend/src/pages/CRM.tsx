@@ -69,7 +69,7 @@ export default function CRM() {
   return (
     <div>
       <PageHeader
-        title="CRM"
+        title="Funil de vendas"
         subtitle={canWrite ? "Arraste os cartões entre as colunas para mover o contato no funil." : "Funil comercial (somente leitura)."}
         actions={
           canWrite && (
