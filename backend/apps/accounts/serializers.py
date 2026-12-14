@@ -132,4 +132,9 @@ class CompanyUserSerializer(serializers.ModelSerializer):
         if password:
             instance.set_password(password)
         instance.save()
+        if password or not instance.is_active or "role" in validated:
+            # Senha trocada, acesso perdido ou papel alterado: as sessões antigas deixam de valer.
+            from .session_cookie import revoke_user_sessions
+
+            revoke_user_sessions(instance)
         return instance

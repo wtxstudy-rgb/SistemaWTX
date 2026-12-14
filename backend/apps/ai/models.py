@@ -127,10 +127,16 @@ class Execution(TenantModel):
     total_cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    # Fila no PostgreSQL: `attempts` conta reivindicações e `heartbeat_at` prova que um worker ainda está vivo.
+    attempts = models.PositiveSmallIntegerField(default=0)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["company", "-created_at"])]
+        indexes = [
+            models.Index(fields=["company", "-created_at"]),
+            models.Index(fields=["status", "created_at"], name="ai_exec_queue_idx"),
+        ]
 
 
 class RunStatus(models.TextChoices):

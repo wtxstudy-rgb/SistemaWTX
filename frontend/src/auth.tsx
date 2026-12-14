@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, clearTokens, getRefreshToken, setTokens, type User } from "./api";
+import { api, clearTokens, getRefreshToken, restoreSession, setTokens, type User } from "./api";
 
 type AuthState = {
   user: User | null;
@@ -11,17 +11,17 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-type TokenResponse = { access: string; refresh: string; user: User };
+type TokenResponse = { access: string; refresh?: string; user: User };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Restaura a sessão somente enquanto os tokens em memória ainda existirem (não persiste refresh no navegador).
+  // Ao abrir ou recarregar a página, recupera a sessão pelo cookie HttpOnly (o refresh nunca fica em localStorage).
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (getRefreshToken()) {
+      if (await restoreSession()) {
         try {
           const me = await api<User>("/auth/me/");
           if (!cancelled) setUser(me);
@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const refresh = getRefreshToken();
     try {
-      if (refresh) await api("/auth/logout/", { method: "POST", body: JSON.stringify({ refresh }) });
+      await api("/auth/logout/", { method: "POST", body: JSON.stringify(refresh ? { refresh } : {}) });
     } catch {
       /* encerra a sessão local mesmo se o servidor não responder */
     }

@@ -17,9 +17,21 @@ def run_execution(execution_id: int) -> None:
 
 
 def dispatch(execution: Execution) -> None:
-    """Envia a execução para o worker. Em desenvolvimento sem Redis, `AI_RUN_INLINE` roda dentro da requisição."""
+    """Entrega a execução ao processamento.
+
+    - `AI_RUN_INLINE`/eager: roda dentro da requisição (testes e desenvolvimento).
+    - backend "database": a execução já está `queued` na tabela; basta acordar os workers.
+    - backend "celery": envia ao Celery/Redis.
+    """
     if settings.AI_RUN_INLINE or settings.CELERY_TASK_ALWAYS_EAGER:
         run_execution(execution.pk)
+        return
+    if settings.AI_EXECUTION_BACKEND != "celery":
+        if settings.AI_BACKGROUND_WORKER:
+            from . import worker
+
+            worker.ensure_started()
+            worker.wake()
         return
     try:
         run_execution.delay(execution.pk)

@@ -13,6 +13,8 @@ def env_bool(name, default=False):
 
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
+if DEBUG and os.environ.get("RENDER"):  # a plataforma Render define RENDER=true
+    raise RuntimeError("DJANGO_DEBUG não pode estar ligado no Render: remova a variável.")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
@@ -98,7 +100,6 @@ AUTH_USER_MODEL = "accounts.User"
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
-    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
 ]
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -118,9 +119,34 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o]
+# Cookie HttpOnly do refresh token (ver apps/accounts/session_cookie.py). Só origens da lista acima recebem credenciais.
+CORS_ALLOW_CREDENTIALS = True
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "x-wtx-session")
+REFRESH_COOKIE_SECURE = not DEBUG
+REFRESH_COOKIE_SAMESITE = os.environ.get("REFRESH_COOKIE_SAMESITE", "Lax" if DEBUG else "None")
+REFRESH_COOKIE_ONLY = env_bool("REFRESH_COOKIE_ONLY", False)
 
 # Quantos proxies confiáveis ficam entre o cliente e o Django (nginx do compose = 1; com proxy TLS na frente = 2).
 # O DRF usa isso para achar o IP real em X-Forwarded-For. Sem isso, o cliente forja o cabeçalho e burla o limite de requisições.
+# Cache compartilhado entre processos e reinícios (contadores de limite, estado do OAuth da OpenRouter etc.):
+#   REDIS_URL definido -> Redis; senão em produção -> tabela `wtx_cache` no PostgreSQL; em DEBUG -> memória local.
+if os.environ.get("REDIS_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": os.environ["REDIS_URL"]}}
+elif DEBUG:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "apps.core.cache.AtomicDatabaseCache",
+            "LOCATION": "wtx_cache",
+            "OPTIONS": {"MAX_ENTRIES": 50000, "CULL_FREQUENCY": 4},
+        }
+    }
+# Memória do processo, só para os limites genéricos que rodam em toda requisição (ver apps/core/throttles.py).
+CACHES["local"] = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "wtx-local"}
+
 DRF_NUM_PROXIES = int(os.environ.get("DRF_NUM_PROXIES", "1"))
 
 REST_FRAMEWORK = {
@@ -128,8 +154,8 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_THROTTLE_CLASSES": (
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttles.LocalAnonRateThrottle",
+        "apps.core.throttles.LocalUserRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
@@ -155,6 +181,15 @@ SIMPLE_JWT = {
 CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
+
+# Como as execuções de IA são processadas:
+#   "database": fila na própria tabela de execuções (PostgreSQL); threads de worker no processo web ou o comando
+#               `run_ai_worker`. Não exige Redis nem serviço extra (funciona no Render grátis).
+#   "celery":   Celery + Redis (padrão quando REDIS_URL existe).
+AI_EXECUTION_BACKEND = os.environ.get("AI_EXECUTION_BACKEND", "celery" if os.environ.get("REDIS_URL") else "database")
+AI_BACKGROUND_WORKER = env_bool("AI_BACKGROUND_WORKER", True)  # threads de worker dentro do processo web
+AI_WORKER_THREADS = int(os.environ.get("AI_WORKER_THREADS", "2"))
+AI_STALE_SECONDS = int(os.environ.get("AI_STALE_SECONDS", "120"))  # sem batimento por tanto tempo = worker morreu
 
 # --- Inteligência artificial ---
 # Provedor simulado ("Simulado, sem custo"): útil para desenvolvimento e testes. Em produção, deixe desligado
@@ -247,6 +282,9 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False  # subdomínios dos sites dos clientes não devem herdar
+    SESSION_COOKIE_HTTPONLY = True
+    SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 LOGGING = {

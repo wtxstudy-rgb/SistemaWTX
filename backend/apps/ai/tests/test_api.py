@@ -123,6 +123,7 @@ def test_monthly_limit_returns_429(company, api, admin):
 def test_cancel_endpoint_and_permissions(company, api, settings):
     settings.AI_RUN_INLINE = False
     settings.CELERY_TASK_ALWAYS_EAGER = False
+    settings.AI_EXECUTION_BACKEND = "celery"
     from apps.ai import tasks
 
     tasks.run_execution.delay = lambda *a, **k: None  # fila simulada: execução fica "queued"
@@ -140,6 +141,7 @@ def test_cancel_endpoint_and_permissions(company, api, settings):
 def test_broker_down_marks_failed(api, settings):
     settings.AI_RUN_INLINE = False
     settings.CELERY_TASK_ALWAYS_EAGER = False
+    settings.AI_EXECUTION_BACKEND = "celery"
     from apps.ai import tasks
 
     def boom(*a, **k):
