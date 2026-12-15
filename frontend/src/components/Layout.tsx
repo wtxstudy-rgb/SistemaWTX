@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { MENU } from "../menu";
+import EmailBanner from "./EmailBanner";
 import Logo from "./Logo";
 import { Spinner } from "./ui";
 import TokenWidget from "./TokenWidget";
@@ -91,6 +92,7 @@ export default function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <EmailBanner />
         <header className="flex items-center gap-3 border-b border-wtx-border/70 bg-wtx-surface px-4 py-3 lg:hidden">
           <button className="btn-ghost !p-2" onClick={() => setOpen((v) => !v)} aria-label={open ? "Fechar menu" : "Abrir menu"} aria-expanded={open}>
             {open ? <X size={20} /> : <Menu size={20} />}

@@ -12,6 +12,7 @@ const CRM = lazy(() => import("./pages/CRM"));
 const Customers = lazy(() => import("./pages/Customers"));
 const OpenRouterCallback = lazy(() => import("./pages/OpenRouterCallback"));
 const PasswordReset = lazy(() => import("./pages/PasswordReset"));
+const ConfirmEmail = lazy(() => import("./pages/ConfirmEmail"));
 const Phase4 = lazy(() => import("./pages/Phase4"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Integrations = lazy(() => import("./pages/Integrations"));
@@ -46,6 +47,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/recuperar-senha" element={<PasswordReset />} />
+          <Route path="/confirmar-email" element={<ConfirmEmail />} />
           <Route path="/conectar-ia" element={<OpenRouterCallback />} />
           <Route element={<RequireAuth><Layout /></RequireAuth>}>
             <Route index element={<HomeRoute />} />

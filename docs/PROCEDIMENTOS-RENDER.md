@@ -76,3 +76,23 @@ registrado no log de auditoria.
 - Gerar a chave de API v3 da Brevo (`xkeysib-…`) e colocar só no Render.
 - Worker dedicado (opcional, plano pago): serviço separado com `python manage.py run_ai_worker` e, no web, `AI_BACKGROUND_WORKER=0`.
 - Redis (opcional): defina `REDIS_URL`; o cache e a fila do Celery passam a usá-lo (`AI_EXECUTION_BACKEND=celery`).
+
+## 8. Confirmação de e-mail
+
+Quem cria uma conta recebe por e-mail um link (vale 7 dias) para confirmar que o endereço é dele. Até confirmar, a pessoa entra
+normalmente, mas **a IA (chat e geração de site com IA) e o convite de usuários ficam travados**; uma faixa no topo do painel
+explica e tem o botão "Reenviar e-mail".
+
+Antes do deploy:
+
+1. O envio de e-mail precisa estar funcionando em produção (o mesmo da recuperação de senha). Teste com `POST /api/auth/email-test/`
+   como super admin. Sem e-mail, ninguém novo consegue liberar a IA.
+2. O link usa `PASSWORD_RESET_FRONTEND_URL` (só o endereço do site é aproveitado) ou, se ela não existir, a primeira origem HTTPS de
+   `CORS_ALLOWED_ORIGINS`. O destino é `<site>/confirmar-email`.
+3. A migration `accounts.0002_email_verified` marca **todas as contas que já existem como confirmadas**, para ninguém ser barrado.
+   Só cadastros feitos depois do deploy precisam confirmar. Usuários convidados por um administrador já confirmado nascem confirmados;
+   se o administrador trocar o e-mail de um usuário, o novo endereço precisa ser confirmado.
+4. Limites: confirmar 20/hora por IP; reenviar 5/hora por usuário (`email_verify` e `email_resend` em `REST_FRAMEWORK`).
+
+Para liberar manualmente uma conta (ex.: cliente que não recebe o e-mail), marque "Email verified" no usuário em `/admin/`.
+

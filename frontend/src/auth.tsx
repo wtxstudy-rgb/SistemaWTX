@@ -7,6 +7,8 @@ type AuthState = {
   login: (email: string, password: string) => Promise<void>;
   register: (input: { company_name: string; email: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
+  /** Busca de novo os dados do usuário (ex.: depois de confirmar o e-mail em outra aba). */
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -64,7 +66,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  const refreshUser = useCallback(async () => {
+    try {
+      setUser(await api<User>("/auth/me/"));
+    } catch {
+      /* mantém o que já está na tela; a próxima chamada trata sessão expirada */
+    }
+  }, []);
+
+  const value = useMemo(() => ({ user, loading, login, register, logout, refreshUser }), [user, loading, login, register, logout, refreshUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -19,6 +19,7 @@ def make_company(name="Empresa", plan="professional", active=True, subscribed=Tr
 
 
 def make_user(company, email, role=Role.ADMIN, **extra):
+    extra.setdefault("email_verified", True)  # nos testes, quem não pede o contrário já confirmou o e-mail
     return User.objects.create_user(email=email, password=PASSWORD, company=company, role=role, **extra)
 
 
