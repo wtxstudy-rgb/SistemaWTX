@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { api, apiGet, peek } from "../api";
 import { useAuth } from "../auth";
 import ContactDetail from "../components/ContactDetail";
 import ContactForm from "../components/ContactForm";
@@ -20,7 +20,7 @@ const COLUMN_ACCENT: Record<Stage, string> = {
 export default function CRM() {
   const { user } = useAuth();
   const canWrite = user?.role !== "viewer";
-  const [board, setBoard] = useState<Board | null>(null);
+  const [board, setBoard] = useState<Board | null>(() => peek<Board>("/crm/contacts/board/"));
   const [error, setError] = useState<unknown>(null);
   const [dragging, setDragging] = useState<Contact | null>(null);
   const [overStage, setOverStage] = useState<Stage | null>(null);
@@ -31,7 +31,7 @@ export default function CRM() {
 
   const load = useCallback(async () => {
     try {
-      setBoard(await api<Board>("/crm/contacts/board/"));
+      setBoard(await apiGet<Board>("/crm/contacts/board/"));
     } catch (e) {
       setError(e);
     }

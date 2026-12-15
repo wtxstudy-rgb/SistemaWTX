@@ -17,8 +17,11 @@ export default function TokenWidget() {
     let alive = true;
     const load = () => api<Wallet>("/billing/tokens/wallet/").then((d) => alive && setW(d)).catch(() => undefined);
     void load();
-    const t = window.setInterval(load, 60_000);
-    return () => { alive = false; window.clearInterval(t); };
+    // Só consulta com a aba visível: abas esquecidas em segundo plano não pesam no servidor gratuito.
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, 60_000);
+    const onVisible = () => { if (!document.hidden) void load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { alive = false; window.clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
   if (!w || (w.cycle_allotment === 0 && w.balance === 0 && w.level !== "exhausted")) return null;
   const bar = w.level === "exhausted" ? "bg-wtx-danger" : w.level === "warning" ? "bg-wtx-warn" : "bg-wtx-blue";

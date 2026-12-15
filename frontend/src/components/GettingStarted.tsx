@@ -1,7 +1,7 @@
 import { Check, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { apiGet, peek } from "../api";
 
 type Step = { id: string; title: string; hint: string; path: string; done: boolean };
 type Data = { steps: Step[]; done: number; total: number };
@@ -17,13 +17,13 @@ function hidden() {
 }
 
 export default function GettingStarted() {
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(() => peek<Data>("/core/onboarding/"));
   const [off, setOff] = useState(hidden);
 
   useEffect(() => {
     if (off) return;
     let cancelled = false;
-    api<Data>("/core/onboarding/").then((d) => !cancelled && setData(d)).catch(() => undefined);
+    apiGet<Data>("/core/onboarding/").then((d) => !cancelled && setData(d)).catch(() => undefined);
     return () => {
       cancelled = true;
     };

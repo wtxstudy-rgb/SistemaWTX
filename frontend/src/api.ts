@@ -66,6 +66,30 @@ export function clearTokens() {
   accessToken = null;
   refreshToken = null;
   setSessionHint(false);
+  clearDataCache(); // dados de um usuário nunca podem aparecer para o próximo
+}
+
+// Cache de leituras (stale-while-revalidate): a tela mostra de imediato o que já viu e atualiza em segundo plano.
+// Fica só em memória (some ao recarregar a página e ao sair da conta) e guarda no máximo 60 respostas.
+const dataCache = new Map<string, unknown>();
+const DATA_CACHE_MAX = 60;
+
+/** Última resposta guardada para este GET, ou null se ainda não houver. */
+export function peek<T>(path: string): T | null {
+  return dataCache.has(path) ? (dataCache.get(path) as T) : null;
+}
+
+export function clearDataCache() {
+  dataCache.clear();
+}
+
+/** GET que busca dados novos e guarda o resultado para a próxima visita. */
+export async function apiGet<T>(path: string): Promise<T> {
+  const data = await api<T>(path);
+  dataCache.delete(path);
+  dataCache.set(path, data);
+  if (dataCache.size > DATA_CACHE_MAX) dataCache.delete(dataCache.keys().next().value as string);
+  return data;
 }
 
 /** Renova o access token com o refresh em memória ou, se não houver (página recarregada), com o cookie HttpOnly. */

@@ -68,7 +68,7 @@ export default function Login() {
       <Backdrop />
       <div className="relative w-full max-w-sm">
         <div className="flex flex-col items-center text-center">
-          <img src="/logo.png" alt="WTX" width={72} height={72} draggable={false} className="select-none [@media(max-height:720px)]:h-14 [@media(max-height:720px)]:w-14" />
+          <img src="/logo.webp" alt="WTX" width={72} height={72} draggable={false} className="select-none [@media(max-height:720px)]:h-14 [@media(max-height:720px)]:w-14" />
           <div className="mt-1 text-[30px] font-semibold leading-none tracking-tight"><span className="font-bold">WTX</span> <span className="font-light">Intelligence</span></div>
           <div className="mt-2 text-[12px] uppercase tracking-[0.42em] [@media(max-height:720px)]:hidden text-wtx-muted">Beyond Technology</div>
         </div>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, clearTokens, getRefreshToken, restoreSession, setTokens, takeSessionUser, type User } from "./api";
+import { api, clearDataCache, clearTokens, getRefreshToken, restoreSession, setTokens, takeSessionUser, type User } from "./api";
 
 type AuthState = {
   user: User | null;
@@ -41,12 +41,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
+    clearDataCache();
     setTokens(data.access, data.refresh);
     setUser(data.user);
   }, []);
 
   const register = useCallback(async (input: { company_name: string; email: string; password: string }) => {
     const data = await api<TokenResponse>("/auth/register/", { method: "POST", body: JSON.stringify(input) });
+    clearDataCache();
     setTokens(data.access, data.refresh);
     setUser(data.user);
   }, []);

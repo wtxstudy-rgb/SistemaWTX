@@ -2,6 +2,7 @@
 import time
 
 from django.core.cache import cache
+from django.db.models import Func, IntegerField, Sum
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.throttling import BaseThrottle
 
@@ -24,10 +25,23 @@ def enforce_contacts(company):
         raise PermissionDenied(f"O plano {plan.name} permite até {plan.max_contacts:,} contatos. Faça upgrade para cadastrar mais.".replace(",", "."))
 
 
+class _ByteLength(Func):
+    """Tamanho em BYTES (UTF-8) do texto, calculado no próprio banco. `LENGTH` do Django conta caracteres."""
+
+    function = "OCTET_LENGTH"  # PostgreSQL
+    output_field = IntegerField()
+
+    def as_sqlite(self, compiler, connection, **extra):
+        # SQLite só tem OCTET_LENGTH nas versões recentes; converter para BLOB e medir funciona em todas.
+        return self.as_sql(compiler, connection, function="LENGTH", template="%(function)s(CAST(%(expressions)s AS BLOB))", **extra)
+
+
 def knowledge_bytes(company) -> int:
     from apps.phase4.models import KnowledgeDocument
 
-    return sum(len((c or "").encode("utf-8")) for c in KnowledgeDocument.objects.for_company(company).values_list("content", flat=True))
+    # Soma no banco: antes todo o texto de todos os documentos era trazido para o Python só para medir o tamanho.
+    total = KnowledgeDocument.objects.for_company(company).aggregate(total=Sum(_ByteLength("content")))["total"]
+    return total or 0
 
 
 def enforce_knowledge(company, new_text: str):
