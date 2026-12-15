@@ -1,6 +1,6 @@
 import { Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { apiGet, peek } from "../api";
 import { useAuth } from "../auth";
 import ContactDetail from "../components/ContactDetail";
 import ContactForm from "../components/ContactForm";
@@ -11,7 +11,7 @@ import { ORIGINS, STAGES, type Contact, type Page } from "../types";
 export default function Customers() {
   const { user } = useAuth();
   const canWrite = user?.role !== "viewer";
-  const [data, setData] = useState<Page<Contact> | null>(null);
+  const [data, setData] = useState<Page<Contact> | null>(() => peek<Page<Contact>>("/crm/contacts/?page=1"));
   const [error, setError] = useState<unknown>(null);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("");
@@ -25,7 +25,7 @@ export default function Customers() {
     if (kind) params.set("kind", kind);
     try {
       setError(null);
-      setData(await api<Page<Contact>>(`/crm/contacts/?${params}`));
+      setData(await apiGet<Page<Contact>>(`/crm/contacts/?${params}`));
     } catch (e) {
       setError(e);
     }
