@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, clearTokens, getRefreshToken, restoreSession, setTokens, type User } from "./api";
+import { api, clearTokens, getRefreshToken, restoreSession, setTokens, takeSessionUser, type User } from "./api";
 
 type AuthState = {
   user: User | null;
@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       if (await restoreSession()) {
         try {
-          const me = await api<User>("/auth/me/");
+          const me = takeSessionUser() ?? (await api<User>("/auth/me/"));
           if (!cancelled) setUser(me);
         } catch {
           clearTokens();

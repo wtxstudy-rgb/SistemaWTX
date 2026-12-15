@@ -1,9 +1,10 @@
 import { BrainCircuit, LogOut, Menu, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { MENU } from "../menu";
 import Logo from "./Logo";
+import { Spinner } from "./ui";
 import TokenWidget from "./TokenWidget";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -98,7 +99,9 @@ export default function Layout() {
         </header>
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:px-10 lg:py-8">
           <div className="mx-auto max-w-[72rem]">
-            <Outlet />
+            <Suspense fallback={<Spinner />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
