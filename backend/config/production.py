@@ -39,7 +39,14 @@ if DATABASE_URL:
     if urlparse(DATABASE_URL).scheme not in {"postgres", "postgresql", "postgresql+psycopg"}:
         _problems.append("DATABASE_URL deve apontar para PostgreSQL; SQLite não é permitido.")
     else:
-        DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=60, ssl_require=os.environ.get("DB_SSL_REQUIRE", "1") == "1")}  # noqa: F405
+        DATABASES = {
+            "default": dj_database_url.parse(
+                DATABASE_URL,
+                conn_max_age=600,  # reaproveita a conexão: abrir uma nova (TCP + TLS + login) custa mais que a própria consulta
+                conn_health_checks=True,  # descarta conexões que o Neon fechou por inatividade, sem erro para o usuário
+                ssl_require=os.environ.get("DB_SSL_REQUIRE", "1") == "1",
+            )
+        }  # noqa: F405
 
 CREDENTIALS_ENCRYPTION_KEY = required("CREDENTIALS_ENCRYPTION_KEY")
 if CREDENTIALS_ENCRYPTION_KEY:

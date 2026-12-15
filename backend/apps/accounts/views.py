@@ -16,7 +16,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.core.audit import client_ip, log_action
@@ -205,6 +206,11 @@ class RefreshView(TokenRefreshView):
                 clear_refresh_cookie(response)
             return response
         if response.status_code == 200:
+            # Devolve o usuário junto: ao recarregar a página o frontend não precisa de uma segunda chamada (/auth/me/).
+            user_id = AccessToken(response.data["access"]).get(api_settings.USER_ID_CLAIM)
+            user = User.objects.select_related("company").filter(pk=user_id).first()
+            if user is not None:
+                response.data["user"] = UserSerializer(user).data
             apply_to_response(request, response)
         return response
 

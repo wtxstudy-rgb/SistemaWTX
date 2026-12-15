@@ -5,6 +5,8 @@ const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://
 let refreshToken: string | null = null;
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+// Usuário devolvido pela própria renovação da sessão: evita uma segunda chamada (/auth/me/) ao recarregar a página.
+let sessionUser: User | null = null;
 
 export type User = {
   id: number;
@@ -84,6 +86,7 @@ async function tryRefresh(): Promise<boolean> {
         }
         const data = await res.json();
         setTokens(data.access, data.refresh ?? refresh);
+        if (data.user) sessionUser = data.user as User;
         return true;
       })
       .catch(() => false)
@@ -147,6 +150,13 @@ export async function apiBlob(path: string, retry = true): Promise<Blob> {
   if (res.status === 401 && retry && (getRefreshToken() || hasSessionHint()) && (await tryRefresh())) return apiBlob(path, false);
   if (!res.ok) throw new ApiError(res.status, "Não foi possível gerar o arquivo.", null);
   return res.blob();
+}
+
+/** Entrega (uma vez) o usuário que veio junto com a última renovação de sessão, se houver. */
+export function takeSessionUser(): User | null {
+  const u = sessionUser;
+  sessionUser = null;
+  return u;
 }
 
 /** Tenta recuperar a sessão ao abrir/recarregar a página (cookie HttpOnly). Devolve true se há sessão. */

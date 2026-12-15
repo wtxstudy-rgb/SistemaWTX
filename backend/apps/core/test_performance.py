@@ -1,0 +1,88 @@
+"""Trava o número de consultas ao banco nos caminhos mais usados.
+
+Com o banco em outro servidor, cada consulta a mais é uma ida e volta de rede em TODA chamada: se alguém reintroduzir um
+N+1 (ou tirar o `select_related` da autenticação), estes testes quebram.
+"""
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.accounts.models import Role, User
+from apps.core.testing import make_company, make_user
+from apps.crm.models import Contact, Stage
+
+pytestmark = pytest.mark.django_db
+
+
+def bearer(user):
+    """Cliente que autentica de verdade pelo token JWT (o `client_for` dos outros testes pula essa etapa)."""
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+    return client
+
+
+def test_autenticacao_e_permissoes_custam_uma_unica_consulta():
+    user = make_user(make_company("A"), "u@a.com", Role.VIEWER)
+    client = bearer(user)  # criar o token grava no banco; isso não faz parte do custo da requisição
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get("/api/core/context/")
+    assert response.status_code == 200
+    assert response.data["plan"] == "professional"
+    assert len(queries) == 1, [q["sql"] for q in queries]
+
+
+def test_superadmin_sem_empresa_continua_autenticando():
+    admin = User.objects.create_superuser(email="root@wtx.com", password="Senha-Forte-123")
+    response = bearer(admin).get("/api/auth/me/")
+    assert response.status_code == 200
+    assert response.data["is_platform_admin"] is True
+
+
+def test_usuario_desativado_e_empresa_suspensa_continuam_bloqueados():
+    inactive = make_user(make_company("A"), "off@a.com", Role.ADMIN)
+    client = bearer(inactive)
+    User.objects.filter(pk=inactive.pk).update(is_active=False)
+    assert client.get("/api/core/context/").status_code == 401
+
+    suspended = make_user(make_company("B", active=False), "s@b.com", Role.ADMIN)
+    assert bearer(suspended).get("/api/core/context/").status_code == 403
+
+
+def test_dashboard_usa_poucas_consultas():
+    company = make_company("A")
+    user = make_user(company, "u@a.com", Role.VIEWER)
+    for i in range(5):
+        Contact.objects.create(company=company, name=f"c{i}")
+    client = bearer(user)
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get("/api/dashboard/?days=30")
+    assert response.status_code == 200
+    assert response.data["kpis"]["total_contacts"] == 5
+    assert len(queries) <= 9, len(queries)
+
+
+def test_quadro_kanban_usa_duas_consultas_alem_da_autenticacao():
+    company = make_company("A")
+    user = make_user(company, "u@a.com", Role.VIEWER)
+    for stage in (Stage.NEW, Stage.WON, Stage.LOST):
+        for i in range(3):
+            Contact.objects.create(company=company, name=f"{stage}-{i}", stage=stage)
+    client = bearer(user)
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get("/api/crm/contacts/board/")
+    assert response.status_code == 200
+    assert len(response.data["columns"]) == len(Stage.choices)
+    assert sum(c["count"] for c in response.data["columns"]) == 9
+    assert len(queries) == 3, [q["sql"] for q in queries]
+
+
+def test_renovar_sessao_devolve_o_usuario_junto():
+    user = make_user(make_company("A"), "u@a.com", Role.ADMIN)
+    refresh = str(RefreshToken.for_user(user))
+    response = APIClient().post("/api/auth/refresh/", {"refresh": refresh}, format="json")
+    assert response.status_code == 200
+    assert response.data["access"]
+    assert response.data["user"]["email"] == "u@a.com"
+    assert response.data["user"]["company_name"] == "A"

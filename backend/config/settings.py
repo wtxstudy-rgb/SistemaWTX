@@ -91,7 +91,8 @@ TEMPLATES = [
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=60,
+        conn_max_age=600,
+        conn_health_checks=True,  # descarta conexões que o servidor (ex.: Neon) fechou por inatividade, sem erro para o usuário
     )
 }
 
@@ -151,7 +152,7 @@ DRF_NUM_PROXIES = int(os.environ.get("DRF_NUM_PROXIES", "1"))
 
 REST_FRAMEWORK = {
     "NUM_PROXIES": DRF_NUM_PROXIES,
-    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
+    "DEFAULT_AUTHENTICATION_CLASSES": ("apps.core.authentication.FastJWTAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_THROTTLE_CLASSES": (
         "apps.core.throttles.LocalAnonRateThrottle",
