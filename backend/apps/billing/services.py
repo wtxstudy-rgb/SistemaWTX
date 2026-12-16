@@ -28,7 +28,11 @@ DEFAULT_PLANS = [
 def ensure_default_plans():
     from .tokens import PLAN_CATALOG
 
+    # Caminho comum (planos já existem): uma consulta só, em vez de uma por plano. Chamada a cada cadastro de empresa.
+    existing = set(Plan.objects.filter(code__in=[d["code"] for d in DEFAULT_PLANS]).values_list("code", flat=True))
     for data in DEFAULT_PLANS:
+        if data["code"] in existing:
+            continue
         values = {k: v for k, v in PLAN_CATALOG.get(data["code"], {}).items() if k != "name"}
         Plan.objects.get_or_create(code=data["code"], defaults={**data, **values})
     from .models import TokenPackage

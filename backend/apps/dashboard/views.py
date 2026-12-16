@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -52,27 +52,36 @@ class DashboardView(APIView):
         contacts = Contact.objects.for_company(company)
         created = contacts.filter(created_at__gte=start)
         won = contacts.filter(won_at__gte=start, stage=Stage.WON)
-
-        created_count = created.count()
-        converted = created.filter(won_at__isnull=False, stage=Stage.WON).count()
-        revenue = won.aggregate(total=Sum("deal_value"))["total"] or 0
+        # Uma consulta para todos os indicadores de contatos e outra para os de agenda (agregação condicional).
+        in_won = Q(won_at__gte=start, stage=Stage.WON)
+        c = contacts.aggregate(
+            total=Count("id"),
+            customers=Count("id", filter=Q(kind=Kind.CUSTOMER)),
+            created=Count("id", filter=Q(created_at__gte=start)),
+            converted=Count("id", filter=Q(created_at__gte=start, won_at__isnull=False, stage=Stage.WON)),
+            sales=Count("id", filter=in_won),
+            revenue=Sum("deal_value", filter=in_won),
+        )
+        created_count = c["created"]
 
         appointments = Appointment.objects.for_company(company)
-        in_period = appointments.filter(start__gte=start, start__lte=now).exclude(status=AppointmentStatus.CANCELED)
-        upcoming = appointments.filter(start__gt=now, start__lte=now + timedelta(days=7), status__in=ACTIVE_STATUSES)
+        a = appointments.aggregate(
+            in_period=Count("id", filter=Q(start__gte=start, start__lte=now) & ~Q(status=AppointmentStatus.CANCELED)),
+            upcoming=Count("id", filter=Q(start__gt=now, start__lte=now + timedelta(days=7), status__in=ACTIVE_STATUSES)),
+        )
 
         return Response(
             {
                 "period": {"days": days, "start": first_day.isoformat(), "end": today.isoformat()},
                 "kpis": {
-                    "total_customers": contacts.filter(kind=Kind.CUSTOMER).count(),
-                    "total_contacts": contacts.count(),
+                    "total_customers": c["customers"],
+                    "total_contacts": c["total"],
                     "new_leads": created_count,
-                    "sales": won.count(),
-                    "revenue": money(revenue),
-                    "appointments": in_period.count(),
-                    "upcoming_appointments": upcoming.count(),
-                    "conversion_rate": round(converted / created_count, 4) if created_count else None,
+                    "sales": c["sales"],
+                    "revenue": money(c["revenue"]),
+                    "appointments": a["in_period"],
+                    "upcoming_appointments": a["upcoming"],
+                    "conversion_rate": round(c["converted"] / created_count, 4) if created_count else None,
                     "support_conversations": Conversation.objects.for_company(company).filter(last_message_at__gte=start).count(),
                 },
                 "series": self._series(created, won, first_day, days, tz),

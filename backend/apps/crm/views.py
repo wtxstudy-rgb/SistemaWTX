@@ -1,6 +1,7 @@
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import Count, F, Q, Sum, Window
+from django.db.models.functions import RowNumber
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -56,20 +57,28 @@ class ContactViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet)
 
     @action(detail=False, methods=["get"])
     def board(self, request):
-        """Quadro Kanban: contatos agrupados por etapa, com contagem real e valor total de cada coluna."""
+        """Quadro Kanban: contatos agrupados por etapa, com contagem real e valor total de cada coluna.
+
+        Duas consultas no total (totais por etapa e os N mais recentes de cada etapa), em vez de três por etapa.
+        """
         qs = self.filter_queryset(self.get_queryset())
+        totals = {row["stage"]: row for row in qs.order_by().values("stage").annotate(count=Count("id"), total=Sum("deal_value"))}
+        ranked = qs.annotate(
+            board_rank=Window(RowNumber(), partition_by=F("stage"), order_by=[F("stage_changed_at").desc(), F("id").desc()])
+        )
+        by_stage: dict[str, list] = {}
+        for contact in ranked.filter(board_rank__lte=BOARD_LIMIT_PER_STAGE).order_by("stage", "board_rank"):
+            by_stage.setdefault(contact.stage, []).append(contact)
         columns = []
         for value, label in Stage.choices:
-            stage_qs = qs.filter(stage=value)
-            items = stage_qs.order_by("-stage_changed_at")[:BOARD_LIMIT_PER_STAGE]
-            total = stage_qs.aggregate(total=Sum("deal_value"))["total"] or 0
+            row = totals.get(value, {})
             columns.append(
                 {
                     "stage": value,
                     "label": label,
-                    "count": stage_qs.count(),
-                    "total_value": f"{Decimal(total):.2f}",
-                    "contacts": self.get_serializer(items, many=True).data,
+                    "count": row.get("count", 0),
+                    "total_value": f"{Decimal(row.get('total') or 0):.2f}",
+                    "contacts": self.get_serializer(by_stage.get(value, []), many=True).data,
                 }
             )
         return Response({"columns": columns, "limit_per_stage": BOARD_LIMIT_PER_STAGE})
