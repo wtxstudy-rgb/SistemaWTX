@@ -176,7 +176,7 @@ export default function Login() {
         </button>
 
         <p className="mt-4 text-center text-xs leading-relaxed [@media(max-height:720px)]:hidden text-wtx-muted">
-          Ao continuar, você concorda com os nossos <span className="text-[#3d8bff]">Termos de Uso</span> e <span className="text-[#3d8bff]">Política de Privacidade</span>.
+          Ao continuar, você concorda com os nossos <Link to="/termos" className="text-[#3d8bff] hover:underline">Termos de Uso</Link> e <Link to="/privacidade" className="text-[#3d8bff] hover:underline">Política de Privacidade</Link>.
         </p>
       </div>
     </div>
