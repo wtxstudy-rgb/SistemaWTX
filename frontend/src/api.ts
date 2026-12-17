@@ -54,7 +54,8 @@ function setSessionHint(on: boolean) {
 
 /** Cabeçalho e credenciais que ativam a sessão por cookie HttpOnly nas rotas de autenticação. */
 const SESSION_HEADER = { "X-WTX-Session": "cookie" };
-const isSessionCall = (path: string) => /^\/auth\/(login|register|refresh|logout)\//.test(path);
+// Rotas que gravam/usam o cookie de sessão. `/auth/google/` entra só ela mesma, não `/auth/google/config/`.
+const isSessionCall = (path: string) => /^\/auth\/(?:(?:login|register|refresh|logout)\/|google\/$)/.test(path);
 
 export function setTokens(access: string | null, refresh?: string | null) {
   accessToken = access;
@@ -135,7 +136,7 @@ function messageFrom(data: unknown, fallback: string): string {
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   // Renova com o refresh token mantido apenas em memória durante a sessão atual.
-  const isCredentialCall = path.startsWith("/auth/login/") || path.startsWith("/auth/register/");
+  const isCredentialCall = path.startsWith("/auth/login/") || path.startsWith("/auth/register/") || path === "/auth/google/";
   if (!accessToken && !isCredentialCall && (getRefreshToken() || hasSessionHint())) await tryRefresh();
 
   const headers = new Headers(options.headers);
