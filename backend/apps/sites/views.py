@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from rest_framework.exceptions import ValidationError
 
 from apps.core.audit import log_action
-from apps.core.permissions import min_role, plan_feature
+from apps.core.permissions import min_role, plan_feature, require_verified_email
 
 from .content import GenerationUnavailable, default_content, generate_with_ai
 from .models import Site, SiteTemplate
@@ -123,6 +123,8 @@ class GenerateView(APIView):
         mode = data.get("mode", "ai")
         if mode not in ("ai", "template"):
             raise ValidationError({"mode": "Use 'ai' ou 'template'."})
+        if mode == "ai":
+            require_verified_email(request.user)  # o modelo pronto continua liberado; só a IA (que gasta tokens) espera a confirmação
         description = text(data.get("description"), 1500, "Descrição")
         business = dict((site.draft or {}).get("business") or {})
         business.setdefault("name", request.user.company.name)
@@ -159,6 +161,7 @@ class FromChatView(APIView):
     throttle_scope = "ai"
 
     def post(self, request):
+        require_verified_email(request.user)
         data = request.data if isinstance(request.data, dict) else {}
         raw = data.get("content")
         if not isinstance(raw, str) or len(raw.strip()) < 20:

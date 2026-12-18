@@ -163,6 +163,8 @@ REST_FRAMEWORK = {
         "user": "600/min",
         "login": "10/min",
         "password_reset": "5/hour",
+        "email_verify": "20/hour",
+        "email_resend": "5/hour",
         "ai": "30/min",
         "ai_test": "6/min",
         "assistant": os.environ.get("ASSISTANT_RATE", "20/min"),

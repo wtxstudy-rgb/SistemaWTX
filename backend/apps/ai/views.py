@@ -16,7 +16,7 @@ from apps.billing.limits import PlanRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.audit import log_action
-from apps.core.permissions import min_role
+from apps.core.permissions import EmailVerified, min_role
 
 from . import openrouter, services
 from .agents import AGENT_ORDER, AGENTS
@@ -92,7 +92,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
 
 
 class SendView(APIView):
-    permission_classes = [min_role("staff"), HasAIAccess]
+    permission_classes = [min_role("staff"), HasAIAccess, EmailVerified]
     throttle_classes = [ScopedRateThrottle, PlanRateThrottle]
     throttle_scope = "ai"
 

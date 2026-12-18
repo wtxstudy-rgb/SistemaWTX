@@ -18,6 +18,7 @@ def make_company(name, active=True):
 
 
 def make_user(company, email, role=Role.ADMIN, **extra):
+    extra.setdefault("email_verified", True)  # estes testes não tratam de confirmação de e-mail
     return User.objects.create_user(email=email, password=PASSWORD, company=company, role=role, **extra)
 
 

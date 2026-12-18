@@ -16,7 +16,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = (
             "id", "email", "first_name", "last_name", "role",
-            "company", "company_name", "is_platform_admin", "is_active",
+            "company", "company_name", "is_platform_admin", "is_active", "email_verified",
         )
         read_only_fields = fields
 
@@ -80,8 +80,8 @@ class CompanyUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "email", "first_name", "last_name", "role", "is_active", "password")
-        read_only_fields = ("id",)
+        fields = ("id", "email", "first_name", "last_name", "role", "is_active", "password", "email_verified")
+        read_only_fields = ("id", "email_verified")
 
     def validate_role(self, value):
         if value not in Role.values:
@@ -107,7 +107,8 @@ class CompanyUserSerializer(serializers.ModelSerializer):
         if not password:
             raise serializers.ValidationError({"password": "Senha é obrigatória."})
         ensure_seat_available(validated["company"])
-        return User.objects.create_user(password=password, **validated)
+        # Quem convida já confirmou o próprio e-mail (a rota exige isso): a pessoa convidada herda essa confiança.
+        return User.objects.create_user(password=password, email_verified=True, **validated)
 
     @transaction.atomic
     def update(self, instance, validated):
@@ -127,6 +128,8 @@ class CompanyUserSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("A empresa precisa de ao menos um administrador ativo.")
         if validated.get("is_active") and not instance.is_active:
             ensure_seat_available(instance.company)
+        if "email" in validated and validated["email"] != instance.email:
+            instance.email_verified = False  # endereço novo: precisa provar que é dono dele
         for attr, value in validated.items():
             setattr(instance, attr, value)
         if password:

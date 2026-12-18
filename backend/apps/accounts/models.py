@@ -55,7 +55,7 @@ class UserManager(BaseUserManager):
 
     def create_superuser(self, email, password=None, **extra):
         """Superadministrador da WTX: sem empresa, acesso à área de plataforma."""
-        extra.update(is_staff=True, is_superuser=True, is_platform_admin=True, company=None)
+        extra.update(is_staff=True, is_superuser=True, is_platform_admin=True, company=None, email_verified=True)
         return self._create(email, password, **extra)
 
 
@@ -66,6 +66,10 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STAFF)
     is_platform_admin = models.BooleanField(
         default=False, help_text="Superadministrador WTX. Não pertence a nenhuma empresa."
+    )
+    email_verified = models.BooleanField(
+        default=False,
+        help_text="O dono do endereço abriu o link de confirmação enviado por e-mail. Sem isso, IA e convite de usuários ficam travados.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

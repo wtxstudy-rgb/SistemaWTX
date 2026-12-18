@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
@@ -22,8 +23,9 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.core.audit import client_ip, log_action
 from apps.billing.services import start_trial
-from apps.core.permissions import IsCompanyAdmin
+from apps.core.permissions import EmailVerified, IsCompanyAdmin
 
+from .email_verification import read_token, send_verification_email
 from .models import User
 from .session_cookie import (
     apply_to_response,
@@ -93,6 +95,7 @@ class RegisterCompanyView(APIView):
         user = serializer.save()
         start_trial(user.company)
         log_action("company.registered", request=request, user=user, company=user.company, target=user.company)
+        send_verification_email(user)  # não derruba o cadastro se o envio falhar: a pessoa pode pedir o reenvio
         refresh = RefreshToken.for_user(user)
         refresh["role"] = user.role
         refresh["company_id"] = user.company_id
@@ -222,12 +225,61 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
 
+class VerifyEmailView(APIView):
+    """Confirma o e-mail pelo link recebido. Público: quem abre o link pode nem estar logado neste navegador."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "email_verify"
+
+    def post(self, request):
+        token = request.data.get("token", "")
+        invalid = Response(
+            {"detail": "Link inválido ou expirado. Entre na sua conta e peça um novo e-mail de confirmação."}, status=400
+        )
+        if not isinstance(token, str) or not token:
+            return invalid
+        try:
+            data = read_token(token)
+        except signing.BadSignature:
+            return invalid
+        user = User.objects.filter(pk=data["uid"], is_active=True).first()
+        if user is None or user.email != data["email"]:  # conta removida ou e-mail trocado depois do envio
+            return invalid
+        if not user.email_verified:
+            user.email_verified = True
+            user.save(update_fields=["email_verified"])
+            log_action("auth.email_verified", request=request, user=user, company=user.company)
+        return Response({"detail": "E-mail confirmado. Todos os recursos da sua conta estão liberados."})
+
+
+class ResendVerificationView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "email_resend"
+
+    def post(self, request):
+        user = request.user
+        if user.email_verified:
+            return Response({"detail": "Seu e-mail já está confirmado."})
+        if not send_verification_email(user):
+            return Response({"detail": "Não foi possível enviar o e-mail agora. Tente de novo em alguns minutos."}, status=503)
+        log_action("auth.email_verification_sent", request=request)
+        return Response({"detail": "Enviamos um novo link de confirmação. Confira também a caixa de spam."})
+
+
 class CompanyUserViewSet(viewsets.ModelViewSet):
     """Usuários da própria empresa. Apenas administradores da empresa."""
 
     serializer_class = CompanyUserSerializer
     permission_classes = [IsCompanyAdmin]
     queryset = User.objects.all()
+
+    def get_permissions(self):
+        permissions = [IsCompanyAdmin()]
+        if self.action == "create":
+            permissions.append(EmailVerified())  # convidar pessoas exige o e-mail do próprio administrador confirmado
+        return permissions
 
     def get_queryset(self):
         return User.objects.filter(company=self.request.user.company).order_by("email")
@@ -237,7 +289,10 @@ class CompanyUserViewSet(viewsets.ModelViewSet):
         log_action("user.created", request=self.request, target=user, role=user.role)
 
     def perform_update(self, serializer):
+        previous_email = serializer.instance.email
         user = serializer.save()
+        if user.email != previous_email:
+            send_verification_email(user)
         log_action("user.updated", request=self.request, target=user, role=user.role, is_active=user.is_active)
 
     def perform_destroy(self, instance):

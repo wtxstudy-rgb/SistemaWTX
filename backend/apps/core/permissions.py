@@ -1,3 +1,4 @@
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 # Hierarquia de papéis: quanto maior o número, maior o poder dentro da empresa.
@@ -6,6 +7,28 @@ ROLE_LEVEL = {"viewer": 1, "staff": 2, "manager": 3, "admin": 4}
 
 def role_level(user):
     return ROLE_LEVEL.get(getattr(user, "role", ""), 0)
+
+
+EMAIL_NOT_VERIFIED = "Confirme seu e-mail para usar este recurso. Enviamos um link de confirmação para o endereço cadastrado."
+
+
+def email_is_verified(user) -> bool:
+    return bool(user and user.is_authenticated and (user.email_verified or user.is_platform_admin))
+
+
+class EmailVerified(BasePermission):
+    """Trava recursos que gastam tokens de IA ou convidam pessoas até o usuário confirmar o e-mail."""
+
+    message = EMAIL_NOT_VERIFIED
+
+    def has_permission(self, request, view):
+        return email_is_verified(request.user)
+
+
+def require_verified_email(user):
+    """Para quando a regra vale só em parte de uma rota (ex.: gerar site com IA, mas não com o modelo pronto)."""
+    if not email_is_verified(user):
+        raise PermissionDenied(EMAIL_NOT_VERIFIED)
 
 
 class IsPlatformAdmin(BasePermission):
