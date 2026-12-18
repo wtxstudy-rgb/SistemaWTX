@@ -18,6 +18,7 @@ const Billing = lazy(() => import("./pages/Billing"));
 const Integrations = lazy(() => import("./pages/Integrations"));
 const PlatformBilling = lazy(() => import("./pages/PlatformBilling"));
 const Settings = lazy(() => import("./pages/Settings"));
+const Messages = lazy(() => import("./pages/Messages"));
 const Overview = lazy(() => import("./pages/Overview"));
 const AIChat = lazy(() => import("./pages/AIChat"));
 const AIControl = lazy(() => import("./pages/AIControl"));
@@ -53,6 +54,7 @@ export default function App() {
             <Route index element={<HomeRoute />} />
             <Route path="/configuracoes" element={<Settings />} />
             <Route path="/clientes" element={<Customers />} />
+            <Route path="/mensagens" element={<Messages />} />
             <Route path="/crm" element={<CRM />} />
             <Route path="/agendamentos" element={<Appointments />} />
             <Route path="/ai-chat" element={<AIChat />} />
