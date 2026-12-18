@@ -69,7 +69,29 @@ defina `REFRESH_COOKIE_SAMESITE=Lax` e, depois de testar, `REFRESH_COOKIE_ONLY=1
 para usuários diferentes, aumente para 2; se aceitar IP forjado, diminua. Confira com `POST /api/auth/login/` errado e veja o IP
 registrado no log de auditoria.
 
-## 7. Ainda manuais (fora do código)
+## 7. Mensagens (e-mail e SMS para os clientes das empresas)
+
+Tela "Mensagens" no menu. Modelos, campanhas, histórico e autorização dos contatos (LGPD). Roda no próprio servidor web, sem Cron Job.
+
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `PUBLIC_API_URL` | Endereço público da API, usado no link de "parar de receber" (ex.: `https://sistemawtx-python.onrender.com`). No Render, se vazio, usa `RENDER_EXTERNAL_URL`. | automático |
+| `SMS_PROVIDER` | `twilio`, `brevo` ou `console` (`console` só em desenvolvimento: em produção o envio falha com aviso claro, nunca finge que enviou) | `console` |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Twilio. `TWILIO_FROM` pode ser um número ou um Messaging Service (`MG…`) | vazio |
+| `BREVO_SMS_SENDER` | Remetente do SMS pela Brevo (até 11 letras/números). Usa a mesma `BREVO_API_KEY` do e-mail | `WTX` |
+| `EMAIL_PER_MINUTE`, `SMS_PER_MINUTE` | Ritmo de envio (protege a reputação do remetente) | 60 / 30 |
+| `MESSAGING_EMAIL_DAILY_LIMIT`, `MESSAGING_SMS_DAILY_LIMIT` | Limite por empresa por dia. Um plano pode ter limite próprio nas chaves `messaging_email_daily` / `messaging_sms_daily` | 500 / 100 |
+| `MESSAGING_MAX_ATTEMPTS` | Tentativas antes de marcar como falha (espera 2, 4, 8 min…) | 3 |
+| `MESSAGING_BACKGROUND_WORKER` | `0` desliga o envio dentro do servidor web (para usar worker separado) | `1` |
+
+- **E-mail** sai pelo mesmo backend HTTPS da Brevo da recuperação de senha. Precisa de `EMAIL_BACKEND`, `BREVO_API_KEY` e `DEFAULT_FROM_EMAIL` (remetente verificado na Brevo). Cada e-mail sai como "Nome da empresa via WTX".
+- **SMS** exige conta no provedor e remetente/número aprovado (no Brasil, a operadora pode exigir cadastro do remetente).
+- **Planos:** a migração libera `messaging` em Professional e Enterprise e `messaging_sms` em Enterprise. Só adiciona chaves e não sobrescreve o que o administrador mudou. Ajuste em Admin > Planos > `features`.
+- **Worker separado (opcional, plano pago):** serviço com `python manage.py process_messages` e, no web, `MESSAGING_BACKGROUND_WORKER=0`. Para Cron Job: `python manage.py process_messages --once`.
+- **Se o servidor reiniciar no meio de um envio**, a mensagem fica como "Falhou" com aviso. Ela não é reenviada sozinha, para não duplicar; o cliente confere e usa "Reenviar".
+- **Teste antes de liberar:** crie um modelo de e-mail, registre autorização para um contato seu, envie uma campanha e confira o recebimento e o link de descadastro.
+
+## 8. Ainda manuais (fora do código)
 
 - Trocar a senha do banco no Neon e atualizar `DATABASE_URL`.
 - Remover `DJANGO_SUPERUSER_PASSWORD` depois do primeiro login.

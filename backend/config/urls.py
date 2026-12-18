@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/phase4/", include("apps.phase4.urls")),
     path("api/assistant/", include("apps.assistant.urls")),
     path("api/sites/", include("apps.sites.urls")),
+    path("api/messaging/", include("apps.messaging.urls")),
 ]
 
 if getattr(settings, "SITES_PATH_ROUTES", False):

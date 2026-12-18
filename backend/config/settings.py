@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "apps.phase4",
     "apps.assistant",
     "apps.sites",
+    "apps.messaging",
 ]
 
 MIDDLEWARE = [
@@ -306,3 +307,21 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "WTX Intelligence <no-reply@localhost>")
 PASSWORD_RESET_FRONTEND_URL = os.environ.get("PASSWORD_RESET_FRONTEND_URL", "")
+
+# Mensagens (e-mail e SMS) para os clientes das empresas. Credenciais só aqui (variáveis do Render), nunca no banco.
+# E-mail sai pelo EMAIL_BACKEND acima (BrevoEmailBackend por HTTPS). SMS: SMS_PROVIDER = twilio | brevo | console (só DEBUG).
+MESSAGING = {
+    "PUBLIC_URL": os.environ.get("PUBLIC_API_URL") or os.environ.get("RENDER_EXTERNAL_URL", ""),  # base do link de descadastro
+    "BACKGROUND_WORKER": env_bool("MESSAGING_BACKGROUND_WORKER", True),
+    "SMS_PROVIDER": os.environ.get("SMS_PROVIDER", "console"),
+    "TWILIO_ACCOUNT_SID": os.environ.get("TWILIO_ACCOUNT_SID", ""),
+    "TWILIO_AUTH_TOKEN": os.environ.get("TWILIO_AUTH_TOKEN", ""),
+    "TWILIO_FROM": os.environ.get("TWILIO_FROM", ""),
+    "BREVO_API_KEY": BREVO_API_KEY,
+    "BREVO_SMS_SENDER": os.environ.get("BREVO_SMS_SENDER", "WTX")[:11],
+    "EMAIL_PER_MINUTE": int(os.environ.get("EMAIL_PER_MINUTE", "60")),
+    "SMS_PER_MINUTE": int(os.environ.get("SMS_PER_MINUTE", "30")),
+    "EMAIL_DAILY_LIMIT": int(os.environ.get("MESSAGING_EMAIL_DAILY_LIMIT", "500")),  # por empresa, por dia
+    "SMS_DAILY_LIMIT": int(os.environ.get("MESSAGING_SMS_DAILY_LIMIT", "100")),
+    "MAX_ATTEMPTS": int(os.environ.get("MESSAGING_MAX_ATTEMPTS", "3")),
+}
