@@ -38,7 +38,7 @@ export default function Terms() {
           O conteúdo que você coloca no sistema (contatos, anotações, mensagens, arquivos, site) continua sendo seu. Você nos autoriza a tratá-lo apenas para prestar o serviço.
         </p>
         <p>
-          Em relação aos dados pessoais dos seus clientes e leads, <strong>você é o controlador</strong> e a WTX atua como <strong>operadora</strong>, seguindo suas instruções. Cabe a você ter base legal para coletá-los e informar essas pessoas. Veja detalhes na <Link to="/privacidade" className="text-[#3d8bff] hover:underline">Política de Privacidade</Link>.
+          Em relação aos dados pessoais dos seus clientes e leads, <strong>você é o controlador</strong> e a WTX atua como <strong>operadora</strong>, seguindo suas instruções. Cabe a você ter base legal para coletá-los e informar essas pessoas. Veja detalhes na <Link to="/privacidade" className="text-wtx-blue-text hover:underline">Política de Privacidade</Link>.
         </p>
       </Section>
       <Section n={5} title="Inteligência artificial">
@@ -87,7 +87,7 @@ export default function Terms() {
           Estes termos seguem as leis do Brasil.{LEGAL.foro ? ` Fica eleito o foro de ${LEGAL.foro}, ressalvado o foro do domicílio do consumidor quando a lei o garantir.` : ""}
           {contato ? (
             <>
-              {" "}Dúvidas: <a href={`mailto:${contato}`} className="text-[#3d8bff] hover:underline">{contato}</a>.
+              {" "}Dúvidas: <a href={`mailto:${contato}`} className="text-wtx-blue-text hover:underline">{contato}</a>.
             </>
           ) : null}
         </p>

@@ -68,7 +68,7 @@ export default function Privacy() {
         <p>Você pode pedir, a qualquer momento: confirmação de que tratamos seus dados; acesso; correção; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade; informação sobre com quem compartilhamos; revogação de consentimento; e revisão de decisões automatizadas.</p>
         {contato ? (
           <p>
-            Envie o pedido para <a href={`mailto:${contato}`} className="text-[#3d8bff] hover:underline">{contato}</a>. Respondemos no prazo legal. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).
+            Envie o pedido para <a href={`mailto:${contato}`} className="text-wtx-blue-text hover:underline">{contato}</a>. Respondemos no prazo legal. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).
           </p>
         ) : (
           <p>Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
@@ -87,7 +87,7 @@ export default function Privacy() {
       </Section>
       <Section n={9} title="Mudanças nesta política">
         <p>
-          Podemos atualizar esta política. A versão atual e a data aparecem no topo da página, e mudanças relevantes serão comunicadas. Veja também os <Link to="/termos" className="text-[#3d8bff] hover:underline">Termos de Uso</Link>.
+          Podemos atualizar esta política. A versão atual e a data aparecem no topo da página, e mudanças relevantes serão comunicadas. Veja também os <Link to="/termos" className="text-wtx-blue-text hover:underline">Termos de Uso</Link>.
         </p>
       </Section>
     </LegalLayout>

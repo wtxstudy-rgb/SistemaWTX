@@ -10,7 +10,7 @@ export function LegalLayout({ title, intro, children }: { title: string; intro: 
       <div className="mx-auto w-full max-w-3xl">
         <div className="flex items-center justify-between gap-4">
           <Logo />
-          <Link to="/login" className="inline-flex items-center gap-1.5 text-sm text-[#3d8bff] hover:underline">
+          <Link to="/login" className="inline-flex items-center gap-1.5 text-sm text-wtx-blue-text hover:underline">
             <ArrowLeft size={15} /> Voltar
           </Link>
         </div>
