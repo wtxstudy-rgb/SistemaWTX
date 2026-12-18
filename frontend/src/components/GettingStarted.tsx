@@ -52,7 +52,7 @@ export default function GettingStarted() {
         </button>
       </div>
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-wtx-raised" role="progressbar" aria-valuenow={data.done} aria-valuemin={0} aria-valuemax={data.total}>
-        <div className="h-full bg-wtx-blue transition-all" style={{ width: `${(data.done / data.total) * 100}%` }} />
+        <div className="h-full origin-left bg-wtx-blue transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${data.total ? data.done / data.total : 0})` }} />
       </div>
       <ul className="divide-y divide-wtx-border/70">
         {data.steps.map((s) => (
