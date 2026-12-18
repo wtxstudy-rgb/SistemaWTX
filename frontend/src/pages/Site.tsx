@@ -38,6 +38,8 @@ const TEMPLATE_HINT: Record<string, string> = {
   clean: "Claro e arejado",
   noir: "Escuro e elegante",
   classic: "Sóbrio, com serifa",
+  bold: "Vibrante, com faixa na cor da marca",
+  atelier: "Ateliê: papel quente e traço fino",
 };
 
 const uid = () => Math.random().toString(36).slice(2, 8);

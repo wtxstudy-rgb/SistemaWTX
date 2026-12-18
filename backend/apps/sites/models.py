@@ -8,6 +8,8 @@ class SiteTemplate(models.TextChoices):
     CLEAN = "clean", "Claro"
     NOIR = "noir", "Escuro"
     CLASSIC = "classic", "Clássico"
+    BOLD = "bold", "Vibrante"
+    ATELIER = "atelier", "Ateliê"
 
 
 class Site(TenantModel):

@@ -400,3 +400,105 @@ def test_from_chat_needs_content_and_sites_plan(api, db):
     assert api.post("/api/sites/site/from-chat/", {"content": "oi"}, format="json").status_code == 400
     starter = client_for(make_user(make_company("Loja", plan="starter"), "a@loja.test", Role.ADMIN))
     assert starter.post("/api/sites/site/from-chat/", {"content": "x" * 50}, format="json").status_code == 403
+
+
+# ---------- visual e redação (regras anti "cara de IA") ----------
+
+
+def _wcag(a, b):
+    from .render import _luminance
+
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+@pytest.mark.parametrize("accent", ["#2F6BFF", "#E67E22", "#F4C430", "#1F8A5B", "#C0392B", "#FFFFFF", "#000000"])
+def test_text_on_accent_always_has_readable_contrast(accent):
+    from .render import _contrast_text
+
+    assert _wcag(accent, _contrast_text(accent)) >= 4.5
+
+
+def test_text_on_accent_prefers_tinted_ink_and_paper():
+    from .render import _contrast_text
+
+    assert {_contrast_text(c) for c in ("#000000", "#FFFFFF", "#E67E22")} <= {"#0E1116", "#FBFAF7"}
+
+
+def test_text_on_midtone_accent_picks_the_better_option():
+    from .render import _contrast_text
+
+    chosen = _contrast_text("#7A7A7A")
+    other = "#FFFFFF" if chosen == "#0E1116" else "#000000"
+    assert _wcag("#7A7A7A", chosen) >= _wcag("#7A7A7A", other) - 0.2
+
+
+@pytest.mark.parametrize("template", ["clean", "noir", "classic", "bold", "atelier"])
+def test_every_template_renders_safely(template):
+    from .content import default_content
+    from .render import render_site
+
+    content = default_content("Clínica <b>Aurora</b>", "", {"hours": "Seg a Sex", "whatsapp": "11999998888"})
+    html = render_site(content, template, "#E67E22")
+    assert "<b>Aurora</b>" not in html and "&lt;b&gt;Aurora" in html
+    assert "transition:all" not in html.replace(" ", "")
+    assert "overflow-x:clip" in html and "prefers-reduced-motion" in html and "Ir para o conteúdo" in html
+
+
+def test_split_hero_shows_only_real_business_facts():
+    from .content import default_content
+    from .render import render_site
+
+    with_facts = render_site(default_content("Aurora", "", {"hours": "Seg a Sex, 8h às 18h"}), "clean", "#2F6BFF")
+    assert "Seg a Sex, 8h às 18h" in with_facts and 'class="facts"' in with_facts
+    without = render_site(default_content("Aurora"), "clean", "#2F6BFF")
+    assert 'class="facts"' not in without
+
+
+def test_all_templates_are_accepted_by_the_api(api):
+    for template in ("clean", "noir", "classic", "bold", "atelier"):
+        assert api.put("/api/sites/site/", {"template": template}, format="json").status_code == 200
+    assert api.put("/api/sites/site/", {"template": "neon"}, format="json").status_code == 400
+
+
+def test_default_content_invents_no_promises():
+    from .content import default_content
+
+    blob = json.dumps(default_content("Aurora"), ensure_ascii=False).lower()
+    for claim in ("mesmo dia", "preço claro", "resposta rápida", "anos de", "garantia"):
+        assert claim not in blob
+
+
+def test_deslop_cleans_ai_tells_without_touching_ids():
+    from .content import deslop
+
+    out = deslop({"type": "hero", "id": "hero-1", "headline": "Odonto — sem dor!! 😀", "subheadline": "Cuidado  de verdade – hoje"})
+    assert out["headline"] == "Odonto, sem dor!" and out["subheadline"] == "Cuidado de verdade, hoje"
+    assert out["id"] == "hero-1" and out["type"] == "hero"
+
+
+def test_ai_output_is_cleaned_of_dashes_and_emoji(api, monkeypatch, company):
+    from . import content as content_mod
+
+    class Provider:
+        code = "anthropic"
+
+        def chat(self, **kw):
+            body = {"business": {"tagline": "Sorrisos — com calma"}, "sections": [{"type": "hero", "headline": "Dentista em Pinheiros 😀", "subheadline": "Consulta sem pressa – hoje!!", "cta_label": "Agendar avaliação", "cta_target": "contact"}]}
+            return ChatResult(text=json.dumps(body, ensure_ascii=False), model="m", input_tokens=1, output_tokens=1)
+
+    cand = SimpleNamespace(provider=Provider(), model="m", api_key="k", credential_id=None)
+    monkeypatch.setattr("apps.ai.services.candidates_for", lambda c: [cand])
+    monkeypatch.setattr("apps.ai.services.check_monthly_limits", lambda c: None)
+    monkeypatch.setattr(content_mod, "_record_usage", lambda *a, **k: None)
+    data = content_mod.generate_with_ai(company, None, "Dentista", {"name": "Aurora"})
+    hero = data["sections"][0]
+    assert "😀" not in hero["headline"] and "–" not in hero["subheadline"] and "!!" not in hero["subheadline"]
+    assert "—" not in data["business"]["tagline"]
+
+
+def test_ai_prompt_carries_the_anti_slop_rules():
+    from .content import SYSTEM_PROMPT
+
+    for rule in ("travessão", "emoji", "NÃO invente", "7 palavras", "Saiba mais"):
+        assert rule in SYSTEM_PROMPT
