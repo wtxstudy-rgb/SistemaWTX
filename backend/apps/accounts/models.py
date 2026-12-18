@@ -67,6 +67,10 @@ class User(AbstractUser):
     is_platform_admin = models.BooleanField(
         default=False, help_text="Superadministrador WTX. Não pertence a nenhuma empresa."
     )
+    google_sub = models.CharField(
+        max_length=64, null=True, blank=True, unique=True,
+        help_text="Identificador estável da conta Google vinculada (campo `sub`). Vazio se nunca entrou com Google.",
+    )
     email_verified = models.BooleanField(
         default=False,
         help_text="O dono do endereço abriu o link de confirmação enviado por e-mail. Sem isso, IA e convite de usuários ficam travados.",
