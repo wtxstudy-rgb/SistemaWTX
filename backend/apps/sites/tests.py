@@ -502,3 +502,11 @@ def test_ai_prompt_carries_the_anti_slop_rules():
 
     for rule in ("travessão", "emoji", "NÃO invente", "7 palavras", "Saiba mais"):
         assert rule in SYSTEM_PROMPT
+
+
+def test_default_accent_takes_light_text_and_is_readable():
+    from .models import Site
+    from .render import _contrast_text
+
+    default = Site._meta.get_field("accent").default
+    assert _contrast_text(default) == "#FBFAF7" and _wcag(default, "#FBFAF7") >= 4.5

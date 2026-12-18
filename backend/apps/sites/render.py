@@ -61,7 +61,7 @@ def _links(business):
 
 def render_site(content, template, accent, *, form_action="", preview=False, sent=False, error=""):
     if not HEX_COLOR.match(accent or ""):
-        accent = "#2F6BFF"
+        accent = "#2456D6"
     business = content.get("business", {})
     sections = content.get("sections", [])
     links = _links(business)

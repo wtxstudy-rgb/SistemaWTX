@@ -48,7 +48,7 @@ export default function SitePage() {
   const [site, setSite] = useState<SiteData | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [template, setTemplate] = useState("clean");
-  const [accent, setAccent] = useState("#2F6BFF");
+  const [accent, setAccent] = useState("#2456D6");
   const [subdomain, setSubdomain] = useState("");
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -363,7 +363,7 @@ export default function SitePage() {
                   <input
                     type="color"
                     aria-label="Escolher cor"
-                    value={/^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#2F6BFF"}
+                    value={/^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#2456D6"}
                     onChange={(e) => {
                       setAccent(e.target.value.toUpperCase());
                       setDirty(true);
