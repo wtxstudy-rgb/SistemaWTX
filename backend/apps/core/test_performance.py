@@ -86,3 +86,17 @@ def test_renovar_sessao_devolve_o_usuario_junto():
     assert response.data["access"]
     assert response.data["user"]["email"] == "u@a.com"
     assert response.data["user"]["company_name"] == "A"
+
+
+def test_health_is_light_and_deep_checks_database(client, db):
+    assert client.get("/api/core/health/").json()["status"] == "ok"
+    assert client.get("/api/core/health/?deep=1").json()["status"] == "ok"
+
+
+def test_health_deep_reports_database_failure(client, db):
+    from unittest import mock
+
+    with mock.patch("apps.core.views.connection.cursor", side_effect=RuntimeError("down")):
+        response = client.get("/api/core/health/?deep=1")
+    assert response.status_code == 503 and response.json()["status"] == "database_unavailable"
+    assert client.get("/api/core/health/").status_code == 200  # o modo leve não depende do banco
