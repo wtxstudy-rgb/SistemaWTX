@@ -100,7 +100,8 @@ DATABASES = {
 AUTH_USER_MODEL = "accounts.User"
 
 PASSWORD_HASHERS = [
-    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "apps.accounts.hashers.WTXArgon2PasswordHasher",
+    "django.contrib.auth.hashers.Argon2PasswordHasher",  # valida hashes antigos (parâmetros padrão do Django)
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
