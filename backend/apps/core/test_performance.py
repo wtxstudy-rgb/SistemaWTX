@@ -4,13 +4,14 @@ Com o banco em outro servidor, cada consulta a mais é uma ida e volta de rede e
 N+1 (ou tirar o `select_related` da autenticação), estes testes quebram.
 """
 import pytest
+from django.contrib.auth.hashers import Argon2PasswordHasher, check_password, make_password
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import Role, User
-from apps.core.testing import make_company, make_user
+from apps.core.testing import PASSWORD, make_company, make_user
 from apps.crm.models import Contact, Stage
 
 pytestmark = pytest.mark.django_db
@@ -100,3 +101,27 @@ def test_health_deep_reports_database_failure(client, db):
         response = client.get("/api/core/health/?deep=1")
     assert response.status_code == 503 and response.json()["status"] == "database_unavailable"
     assert client.get("/api/core/health/").status_code == 200  # o modo leve não depende do banco
+
+
+def test_ensure_default_plans_is_cheap_when_plans_exist(django_assert_max_num_queries):
+    from apps.billing.services import ensure_default_plans
+
+    ensure_default_plans()
+    with django_assert_max_num_queries(2):
+        ensure_default_plans()
+
+
+def test_new_argon2_parameters_and_old_hashes_still_work():
+    old = Argon2PasswordHasher()
+    legacy = old.encode(PASSWORD, old.salt())
+    assert check_password(PASSWORD, legacy)  # hash criado com os parâmetros antigos continua válido
+    assert "m=19456,t=2,p=1" in make_password(PASSWORD)
+
+
+def test_legacy_hash_is_upgraded_on_login():
+    user = make_user(make_company("Upg"), "upg@u.test", Role.ADMIN)
+    legacy = Argon2PasswordHasher().encode(PASSWORD, Argon2PasswordHasher().salt())
+    User.objects.filter(pk=user.pk).update(password=legacy)
+    r = APIClient(HTTP_HOST="localhost").post("/api/auth/login/", {"email": "upg@u.test", "password": PASSWORD}, format="json")
+    assert r.status_code == 200
+    assert "m=19456,t=2,p=1" in User.objects.get(pk=user.pk).password  # regravado com o custo menor
