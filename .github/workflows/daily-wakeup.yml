@@ -1,0 +1,32 @@
+name: Acordar sistema às 5h
+
+# Todo dia às 05:00 (horário de Brasília = 08:00 UTC, o Brasil não usa horário de verão).
+# Acorda o backend e o site e espera o servidor ficar realmente pronto (no plano grátis do Render a partida
+# a frio leva de 30 a 90 s) e o banco responder (`?deep=1` faz um SELECT 1, o que também acorda o Neon). Se não subir, o job FALHA e o GitHub avisa por e-mail quem é dono do repositório.
+# O servidor também consome a fila de mensagens e de IA, então acordar cedo já processa o que estiver agendado.
+# O GitHub pode atrasar execuções agendadas em alguns minutos; é normal.
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wakeup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API: https://sistemawtx-python.onrender.com
+      SITE: https://wtx-intelligence.onrender.com
+    steps:
+      - name: Acordar o backend e esperar ficar pronto
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 60 "$API/api/core/health/?deep=1"; then echo; echo "backend e banco prontos (tentativa $i)"; exit 0; fi
+            echo "backend ainda subindo (tentativa $i)"; sleep 15
+          done
+          echo "::error::O backend não respondeu depois de 12 tentativas."; exit 1
+      - name: Acordar o site
+        run: |
+          curl -fsS --retry 5 --retry-delay 10 --max-time 60 -o /dev/null -w "site HTTP %{http_code}\n" "$SITE/"
