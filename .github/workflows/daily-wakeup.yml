@@ -28,4 +28,5 @@ jobs:
           done
           echo "::error::O backend não respondeu depois de 12 tentativas."; exit 1
       - name: Acordar o site
-        run: curl -fsS --retry 5 --retry-delay 10 --max-time 60 -o /dev/null -w "site: HTTP %{http_code}\n" "$SITE/"
+        run: |
+          curl -fsS --retry 5 --retry-delay 10 --max-time 60 -o /dev/null -w "site HTTP %{http_code}\n" "$SITE/"
