@@ -2,12 +2,12 @@ import { Loader2, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { ApiError } from "../api";
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, compact }: { title: string; subtitle?: string; actions?: ReactNode; compact?: boolean }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-7">
       <div className="min-w-0">
-        <h1 className="text-[28px] font-semibold leading-tight">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-wtx-muted">{subtitle}</p>}
+        <h1 className="text-[22px] font-semibold leading-tight sm:text-[28px]">{title}</h1>
+        {subtitle && <p className={`mt-1.5 max-w-2xl text-sm text-wtx-muted ${compact ? "hidden sm:block" : ""}`}>{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -58,7 +58,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full animate-fade-in overflow-y-auto rounded-t-float border border-wtx-border bg-wtx-surface p-5 shadow-2xl sm:max-w-lg sm:rounded-float">
+      <div className="relative max-h-[92dvh] w-full animate-fade-in overflow-y-auto rounded-t-float border border-wtx-border bg-wtx-surface p-5 shadow-2xl sm:max-w-lg sm:rounded-float">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold">{title}</h2>
           <button className="btn-ghost !p-1.5" onClick={onClose} aria-label="Fechar">

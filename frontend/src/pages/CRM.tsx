@@ -83,7 +83,7 @@ export default function CRM() {
       {!board && !error && <Spinner />}
 
       {board && (
-        <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+        <div className="-mx-4 snap-x snap-proximity scroll-px-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
           <div className="flex min-w-max gap-3">
             {board.columns.map((col) => (
               <section
@@ -96,7 +96,7 @@ export default function CRM() {
                 }}
                 onDragLeave={() => setOverStage((s) => (s === col.stage ? null : s))}
                 onDrop={() => drop(col.stage)}
-                className={`flex max-h-[calc(100vh-14rem)] w-72 shrink-0 flex-col rounded-xl border bg-wtx-surface transition-colors ${overStage === col.stage ? "border-wtx-blue" : "border-wtx-border"}`}
+                className={`flex max-h-[calc(100dvh-14rem)] w-[80vw] max-w-72 shrink-0 snap-start flex-col sm:w-72 rounded-xl border bg-wtx-surface transition-colors ${overStage === col.stage ? "border-wtx-blue" : "border-wtx-border"}`}
               >
                 <header className="border-b border-wtx-border p-3">
                   <div className="flex items-center gap-2">

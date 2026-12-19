@@ -26,7 +26,7 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   return (
     <div className="card p-4">
       <p className="text-xs text-wtx-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
+      <p className="mt-1 whitespace-nowrap text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-wtx-muted">{hint}</p>}
     </div>
   );
@@ -105,7 +105,7 @@ export default function Intelligence() {
       />
       <ErrorBanner error={error} />
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores">
+      <section className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4" aria-label="Indicadores">
         <Kpi label="MRR" value={brl(m.revenue.mrr)} hint="Receita mensal recorrente" />
         <Kpi label="ARR" value={brl(m.revenue.arr)} hint="MRR × 12" />
         <Kpi label="ARPU" value={brl(m.revenue.arpu)} hint="Receita média por cliente pagante" />

@@ -120,7 +120,7 @@ export default function Phase4() {
   const card = "rounded-xl border border-wtx-border bg-wtx-surface p-5";
   const textField = "input";
   return <div className="space-y-6">
-    <div><h1 className="text-[28px] font-semibold leading-tight">{titleText}</h1><p className="mt-1.5 text-sm text-wtx-muted">Dados isolados por empresa. Recursos disponíveis dependem do plano e das integrações configuradas.</p></div>
+    <div><h1 className="text-[22px] font-semibold leading-tight sm:text-[28px]">{titleText}</h1><p className="mt-1.5 text-sm text-wtx-muted">Dados isolados por empresa. Recursos disponíveis dependem do plano e das integrações configuradas.</p></div>
     {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{notice}<button className="ml-3 underline" onClick={() => setNotice("")}>Fechar</button></div>}
 
@@ -146,6 +146,6 @@ export default function Phase4() {
 
     {section === "bi" && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[
       ["Conversas", metric?.conversations?.total ?? "—"], ["Mensagens", metric?.messages?.total ?? "—"], ["Recebidas", metric?.messages?.inbound ?? "—"], ["Documentos", metric?.knowledge_documents?.total ?? "—"]
-    ].map(([label, value]) => <div key={String(label)} className={card}><p className="text-sm text-wtx-muted">{String(label)}</p><p className="mt-2 text-3xl font-semibold">{String(value)}</p></div>)}<div className={`${card} sm:col-span-2 lg:col-span-4`}><h2 className="font-semibold">Status das conversas</h2><div className="mt-3 flex flex-wrap gap-2">{(metric?.conversations?.by_status ?? []).map(x => <span key={x.status} className="rounded-full bg-wtx-raised px-3 py-1 text-sm">{x.status}: {x.count}</span>)}</div><p className="mt-3 text-xs text-wtx-muted">Atualizado em {metric?.as_of ? new Date(metric.as_of).toLocaleString("pt-BR") : "—"}. Métricas agregadas; nenhum dado pessoal é enviado a provedores.</p></div></div>}
+    ].map(([label, value]) => <div key={String(label)} className={card}><p className="text-sm text-wtx-muted">{String(label)}</p><p className="mt-2 break-words text-2xl font-semibold sm:text-3xl">{String(value)}</p></div>)}<div className={`${card} sm:col-span-2 lg:col-span-4`}><h2 className="font-semibold">Status das conversas</h2><div className="mt-3 flex flex-wrap gap-2">{(metric?.conversations?.by_status ?? []).map(x => <span key={x.status} className="rounded-full bg-wtx-raised px-3 py-1 text-sm">{x.status}: {x.count}</span>)}</div><p className="mt-3 text-xs text-wtx-muted">Atualizado em {metric?.as_of ? new Date(metric.as_of).toLocaleString("pt-BR") : "—"}. Métricas agregadas; nenhum dado pessoal é enviado a provedores.</p></div></div>}
   </div>;
 }

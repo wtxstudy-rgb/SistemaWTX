@@ -54,7 +54,7 @@ export default function Customers() {
       />
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+        <div className="relative min-w-[12rem] flex-1 sm:max-w-sm">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-wtx-muted" />
           <input
             className="input !pl-9"

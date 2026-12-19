@@ -469,7 +469,7 @@ function Audience({ canWrite, canSend }: { canWrite: boolean; canSend: boolean }
     <div>
       <p className="mb-4 max-w-2xl text-sm text-wtx-muted">Promoções só são enviadas a quem autorizou. Registre aqui a autorização dos seus contatos e de onde ela veio. Quem clicar em “parar de receber” fica bloqueado até você registrar uma nova autorização.</p>
       <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+        <div className="relative min-w-[12rem] flex-1 sm:max-w-sm">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-wtx-muted" />
           <input className="input !pl-9" placeholder="Buscar por nome, e-mail ou telefone" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         </div>

@@ -69,7 +69,7 @@ export default function Settings() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-[28px] font-semibold leading-tight">Configurações</h1>
+        <h1 className="text-[22px] font-semibold leading-tight sm:text-[28px]">Configurações</h1>
         <p className="mt-1 text-sm text-wtx-muted">Empresa, usuários e funções.</p>
       </div>
 
