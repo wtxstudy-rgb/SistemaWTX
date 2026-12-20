@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .privacy import CompanyDataExportView, DeleteAccountView, MyDataExportView
 from .views import (
     AcceptTermsView,
     CompanyUserViewSet,
@@ -33,6 +34,9 @@ urlpatterns = [
     path("verify-email/", VerifyEmailView.as_view(), name="verify-email"),
     path("resend-verification/", ResendVerificationView.as_view(), name="resend-verification"),
     path("accept-terms/", AcceptTermsView.as_view(), name="accept-terms"),
+    path("me/export/", MyDataExportView.as_view(), name="me-export"),
+    path("me/delete/", DeleteAccountView.as_view(), name="me-delete"),
+    path("company/export/", CompanyDataExportView.as_view(), name="company-export"),
     path("me/", MeView.as_view(), name="me"),
     path("", include(router.urls)),
 ]

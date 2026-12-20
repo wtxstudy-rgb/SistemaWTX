@@ -149,3 +149,11 @@ desativado ("Em breve") e nada mais muda. Não há segredo: o Client ID é públ
 
 Para desvincular uma conta (ex.: a pessoa trocou de conta Google), limpe o campo "Google sub" do usuário em `/admin/`.
 
+
+## 10. Termos, Privacidade e direitos do titular (LGPD)
+
+- **Dados da empresa nos textos:** preencha `frontend/src/legal.ts` (razão social, CNPJ, e-mail de contato/encarregado, foro). Campos vazios não aparecem nas páginas `/termos` e `/privacidade`.
+- **Nova versão dos textos:** mude `versao` em `frontend/src/legal.ts` **e** `CURRENT_TERMS_VERSION` em `backend/apps/accounts/terms.py` (um teste confere que são iguais). Todos os usuários verão o pedido de novo aceite no próximo acesso.
+- **Aceite:** o cadastro (e conta nova pelo Google) exige o aceite; ficam gravados `terms_version` e `terms_accepted_at` no usuário.
+- **Direitos do titular:** em *Configurações > Privacidade e dados* a pessoa baixa os próprios dados, o administrador baixa os dados da empresa e qualquer um exclui a conta (`/api/auth/me/export/`, `/api/auth/company/export/`, `/api/auth/me/delete/`).
+- **Exclusão:** a conta é anonimizada. Quem é a única pessoa da empresa apaga também os dados da empresa e cancela a assinatura no Mercado Pago antes. O extrato financeiro de tokens (imutável) e os registros de acesso são mantidos pelo prazo legal; confirme esse prazo com seu contador/advogado.

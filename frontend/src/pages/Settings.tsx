@@ -2,6 +2,7 @@ import { Loader2, UserPlus, UserX } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type User } from "../api";
 import { useAuth } from "../auth";
+import PrivacyData from "../components/PrivacyData";
 
 type Member = Pick<User, "id" | "email" | "first_name" | "last_name" | "role"> & { is_active: boolean };
 type Page = { results: Member[] };
@@ -135,6 +136,8 @@ export default function Settings() {
           </div>
         </section>
       )}
+
+      {user && !user.is_platform_admin && <PrivacyData isAdmin={isAdmin} />}
     </div>
   );
 }

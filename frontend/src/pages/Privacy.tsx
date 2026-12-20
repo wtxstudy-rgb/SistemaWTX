@@ -60,11 +60,15 @@ export default function Privacy() {
       <Section n={5} title="Por quanto tempo guardamos">
         <ul>
           <li>Dados da conta e da empresa: enquanto a conta estiver ativa.</li>
-          <li>Após o encerramento ou o pedido de exclusão, apagamos ou anonimizamos os dados, exceto o que precisarmos guardar por obrigação legal (como registros fiscais e de acesso) ou para defesa em processos, pelo prazo da lei.</li>
+          <li>Ao excluir a conta, seus dados pessoais são anonimizados e suas conversas com a IA são apagadas. Se você era a única pessoa da empresa, os dados da empresa (contatos, agenda, conhecimento, site) também são apagados e a assinatura paga é cancelada.</li>
+          <li>Guardamos apenas o que a lei exige ou permite: registros de acesso e de ações (com data e IP), e o extrato financeiro de tokens e cobranças, sem os seus dados de cadastro, pelo prazo legal.</li>
           <li>Backups e registros de segurança são mantidos por período limitado e depois descartados.</li>
         </ul>
       </Section>
       <Section n={6} title="Seus direitos">
+        <p>
+          Dentro do sistema, em <strong>Configurações &gt; Privacidade e dados</strong>, você mesmo pode baixar seus dados, baixar os dados da empresa (administradores) e excluir sua conta, sem precisar pedir a ninguém.
+        </p>
         <p>Você pode pedir, a qualquer momento: confirmação de que tratamos seus dados; acesso; correção; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade; informação sobre com quem compartilhamos; revogação de consentimento; e revisão de decisões automatizadas.</p>
         {contato ? (
           <p>
