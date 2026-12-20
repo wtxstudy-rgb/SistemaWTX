@@ -1,8 +1,9 @@
 import { ArrowRight, Loader2, Lock, Mail } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
+import GoogleSignIn from "../components/GoogleSignIn";
 
 function GoogleMark() {
   return (
@@ -34,13 +35,31 @@ function Backdrop() {
 }
 
 export default function Login() {
-  const { user, login, register } = useAuth();
+  const { user, login, register, loginWithGoogle } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [company, setCompany] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Token entregue pelo botão do Google. No modo "criar conta", o nome da empresa digitado (se houver) vira o da nova empresa.
+  const onGoogle = useCallback(
+    async (credential: string) => {
+      setError(null);
+      setBusy(true);
+      try {
+        await loginWithGoogle(credential, mode === "register" ? company.trim() : undefined);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 429) setError("Muitas tentativas. Aguarde um minuto e tente novamente.");
+        else if (err instanceof ApiError && err.status === 0) setError("Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.");
+        else setError(err instanceof Error ? err.message : "Não foi possível entrar com o Google.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loginWithGoogle, mode, company],
+  );
 
   if (user) return <Navigate to="/" replace />;
 
@@ -129,14 +148,20 @@ export default function Login() {
           <span className="h-px flex-1 bg-[#26324a]" />ou<span className="h-px flex-1 bg-[#26324a]" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" disabled title="Em breve" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-2.5 text-left text-[13px] leading-tight opacity-60">
-            <GoogleMark />
-            <span>Entrar com<br /><span className="text-[15px] font-semibold">Google</span></span>
-          </button>
-          <button type="button" disabled title="Em breve" className="flex cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-2.5 text-left text-[13px] leading-tight opacity-60">
+        <div className="space-y-2.5 [@media(max-height:720px)]:space-y-2">
+          <GoogleSignIn
+            mode={mode}
+            onCredential={(c) => void onGoogle(c)}
+            fallback={
+              <button type="button" disabled title="Em breve" className="flex w-full cursor-not-allowed items-center justify-center gap-3 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-2.5 text-[15px] opacity-60">
+                <GoogleMark />
+                <span>Entrar com <span className="font-semibold">Google</span></span>
+              </button>
+            }
+          />
+          <button type="button" disabled title="Em breve" className="flex w-full cursor-not-allowed items-center justify-center gap-3 rounded-full border border-[#2a3a5c] bg-[#0b1220]/70 px-3 py-2.5 text-[15px] opacity-60">
             <AppleMark />
-            <span>Entrar com<br /><span className="text-[15px] font-semibold">Apple</span></span>
+            <span>Entrar com <span className="font-semibold">Apple</span></span>
           </button>
         </div>
 
@@ -151,7 +176,7 @@ export default function Login() {
         </button>
 
         <p className="mt-4 text-center text-xs leading-relaxed [@media(max-height:720px)]:hidden text-wtx-muted">
-          Ao continuar, você concorda com os nossos <span className="text-[#3d8bff]">Termos de Uso</span> e <span className="text-[#3d8bff]">Política de Privacidade</span>.
+          Ao continuar, você concorda com os nossos <Link to="/termos" className="text-[#3d8bff] hover:underline">Termos de Uso</Link> e <Link to="/privacidade" className="text-[#3d8bff] hover:underline">Política de Privacidade</Link>.
         </p>
       </div>
     </div>

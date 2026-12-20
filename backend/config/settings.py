@@ -175,6 +175,9 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
 }
 
+# Login com Google: Client ID público do tipo "Aplicativo da Web" (Google Cloud Console). Vazio = botão desativado.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "15"))),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "7"))),
