@@ -13,30 +13,22 @@ class GenerationUnavailable(Exception):
 
 
 def default_content(name, description="", business=None):
+    """Modelo pronto, sem IA. Só afirma o que o cliente informou: sem promessas, prazos ou números inventados."""
     business = {**{"name": name, "tagline": "", "phone": "", "whatsapp": "", "email": "", "address": "", "hours": ""}, **(business or {})}
-    about = description.strip() or f"A {name} atende você com cuidado e clareza do primeiro contato ao pós-atendimento. Conte aqui, em poucas linhas, sua história e o que torna o seu trabalho diferente."
+    about = description.strip() or f"Conte aqui quem está por trás da {name}, o que vocês fazem e para quem."
     return clean_content(
         {
             "business": business,
             "sections": [
-                {"type": "hero", "headline": name, "subheadline": business["tagline"] or "Fale com a gente e receba um retorno rápido.", "cta_label": "Falar com a equipe", "cta_target": "contact"},
+                {"type": "hero", "headline": name, "subheadline": business["tagline"] or "Fale com a gente e conte o que você precisa.", "cta_label": "Falar com a equipe", "cta_target": "contact"},
                 {"type": "about", "title": "Quem somos", "text": about[:1500]},
                 {
                     "type": "services",
-                    "title": "O que fazemos",
+                    "title": "Serviços",
                     "items": [
-                        {"name": "Atendimento principal", "description": "Descreva em uma frase o serviço que mais clientes procuram.", "price": ""},
-                        {"name": "Serviço complementar", "description": "Explique o que está incluído e para quem é indicado.", "price": ""},
-                        {"name": "Acompanhamento", "description": "Conte como você apoia o cliente depois da entrega.", "price": ""},
-                    ],
-                },
-                {
-                    "type": "benefits",
-                    "title": "Por que escolher a " + name,
-                    "items": [
-                        {"title": "Resposta rápida", "text": "Retornamos seu contato no mesmo dia útil."},
-                        {"title": "Preço claro", "text": "Você sabe o valor antes de decidir."},
-                        {"title": "Atendimento próximo", "text": "Uma pessoa acompanha o seu caso do início ao fim."},
+                        {"name": "Primeiro atendimento", "description": "Você conta o que precisa e a gente explica as opções.", "price": ""},
+                        {"name": "Orçamento", "description": "Edite este item com o seu principal serviço e o que está incluído.", "price": ""},
+                        {"name": "Acompanhamento", "description": "Edite este item com o que vem depois da entrega.", "price": ""},
                     ],
                 },
                 {"type": "contact", "title": "Fale com a gente", "text": "Deixe seu contato e responderemos assim que possível.", "show_form": True},
@@ -45,7 +37,33 @@ def default_content(name, description="", business=None):
     )
 
 
-SYSTEM_PROMPT = """Você escreve textos para o site de uma pequena empresa brasileira, em português do Brasil, com tom claro, direto e confiável.
+# Regras de redação contra o "texto com cara de IA" (inspiradas no Hallmark e no Unslop): específico em vez de genérico,
+# nada de clichê, nada de fato inventado, títulos curtos.
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200d]")
+
+
+def deslop(content):
+    """Limpa marcas típicas de texto gerado por IA, em todo texto do site, sem mudar o significado:
+    travessões viram vírgula, emojis saem, exclamações repetidas viram uma, espaços sobrando são removidos."""
+
+    def fix(value):
+        if isinstance(value, str):
+            value = _EMOJI.sub("", value)
+            value = re.sub(r"\s+[\u2014\u2013]\s+", ", ", value)
+            value = re.sub(r"[\u2014\u2013]", ", ", value)
+            value = re.sub(r"!{2,}", "!", value)
+            value = re.sub(r"[ \t]{2,}", " ", value)
+            return re.sub(r",\s*,", ",", value).strip()
+        if isinstance(value, list):
+            return [fix(v) for v in value]
+        if isinstance(value, dict):
+            return {k: (v if k in ("id", "type", "cta_target") else fix(v)) for k, v in value.items()}
+        return value
+
+    return fix(content)
+
+
+SYSTEM_PROMPT = """Você escreve os textos do site de uma pequena empresa brasileira, em português do Brasil. O texto precisa soar como o dono falando com um cliente, não como anúncio genérico nem como texto de IA.
 Responda SOMENTE com um objeto JSON válido, sem comentários e sem blocos de código.
 Formato:
 {"business": {"tagline": "frase curta"},
@@ -57,7 +75,15 @@ Formato:
   {"type": "faq", "title": "...", "items": [{"question": "...", "answer": "..."}]},
   {"type": "contact", "title": "...", "text": "...", "show_form": true}
  ]}
-Regras: use apenas esses tipos; no máximo 3 a 6 itens por lista; texto puro, sem HTML nem Markdown; NÃO invente telefone, endereço, e-mail, preços, prêmios, números de clientes nem depoimentos; se não souber o preço, deixe "price" vazio; cta_target é "contact", "whatsapp" ou "phone"."""
+Regras de formato: use apenas esses tipos; de 3 a 6 itens por lista; texto puro, sem HTML nem Markdown; cta_target é "contact", "whatsapp" ou "phone".
+Regras de verdade: NÃO invente telefone, endereço, e-mail, horário, preço, prazo, garantia, prêmio, anos de mercado, número de clientes, nem depoimentos. Use só o que o dono contou. Se faltar informação, escreva menos, em vez de preencher com promessa. Se não souber o preço, deixe "price" vazio. Não crie seção de depoimentos.
+Regras de estilo (as que mais denunciam texto de IA):
+- O título principal diz o que a empresa faz e para quem, em até 7 palavras, sem o nome da empresa repetido sem necessidade. A frase de apoio tem uma frase, de até 16 palavras.
+- Seja específico: cite o serviço, o bairro ou cidade, o tipo de cliente, quando o dono informou. Prefira verbos e fatos a adjetivos.
+- Proibido: travessão (— ou –), emoji, ponto de exclamação, texto em maiúsculas e clichês como "soluções inovadoras", "excelência", "qualidade e compromisso", "tecnologia de ponta", "levar seu negócio ao próximo nível", "somos referência", "seja bem-vindo", "sua satisfação é nossa prioridade", "personalizado para você".
+- Botão com ação concreta ("Agendar uma avaliação", "Pedir orçamento"), nunca "Saiba mais" ou "Clique aqui".
+- Títulos de seção curtos, em minúsculas com a primeira maiúscula. Não termine todas as seções com a mesma estrutura nem repita a mesma ideia em seções diferentes.
+- Parágrafos curtos, no máximo 450 palavras no site inteiro."""
 
 
 def _extract_json(text):
@@ -117,6 +143,7 @@ def generate_with_ai(company, user, description, business):
             tagline = ((data.get("business") or {}).get("tagline") or "") if isinstance(data.get("business"), dict) else ""
             merged = {**business, "tagline": tagline or business.get("tagline", "")}
             content = clean_content({"business": merged, "sections": data.get("sections", [])}, lenient=True)
+            content = clean_content(deslop(content), lenient=True)
             if not any(s["type"] == "hero" for s in content["sections"]):
                 raise ValueError("sem destaque")
             _record_usage(company, user, candidate, result, True)

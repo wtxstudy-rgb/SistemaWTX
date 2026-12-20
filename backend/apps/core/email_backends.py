@@ -35,6 +35,14 @@ class BrevoEmailBackend(BaseEmailBackend):
                 "subject": message.subject,
                 "textContent": message.body,
             }
+            html = next((content for content, mimetype in getattr(message, "alternatives", []) if mimetype == "text/html"), "")
+            if html:
+                payload["htmlContent"] = html
+            # Cabeçalhos próprios (ex.: List-Unsubscribe das promoções) e Reply-To.
+            if headers := {k: v for k, v in message.extra_headers.items() if k.lower() != "reply-to"}:
+                payload["headers"] = headers
+            if message.reply_to:
+                payload["replyTo"] = {"email": parseaddr(message.reply_to[0])[1]}
             try:
                 response = httpx.post(BREVO_URL, json=payload, headers={"api-key": key, "accept": "application/json"}, timeout=15)
             except httpx.HTTPError as exc:

@@ -235,9 +235,10 @@ export default function AIChat() {
   const canConfigure = user?.role === "admin";
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col lg:h-[calc(100dvh-7.5rem)]">
+    <div className="flex h-full min-h-[480px] flex-col">
       <PageHeader
         title="Assistente de IA"
+        compact
         subtitle="Os agentes analisam e sugerem. Nada no seu negócio é alterado sem você."
         actions={
           <>
@@ -257,7 +258,7 @@ export default function AIChat() {
       {blocked && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-ctl border border-wtx-warn/40 bg-wtx-warn/10 px-4 py-3 text-sm text-amber-100" role="status">
           <KeyRound size={18} className="shrink-0 text-wtx-warn" aria-hidden />
-          <p className="min-w-0 flex-1">
+          <p className="min-w-0 flex-1 basis-52">
             Nenhum provedor de IA está ativo. {canConfigure ? "Cadastre uma chave de API para começar a conversar." : "Peça ao administrador da empresa para cadastrar uma chave de API."}
           </p>
           {canConfigure && (
@@ -299,7 +300,7 @@ export default function AIChat() {
               </select>
             </div>
           )}
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3 sm:p-5">
             {!current && !running && (
               <div className="mx-auto my-auto w-full max-w-xl">
                 <div className="mb-2 flex items-center gap-2.5">

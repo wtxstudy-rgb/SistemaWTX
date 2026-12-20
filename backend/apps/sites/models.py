@@ -8,6 +8,8 @@ class SiteTemplate(models.TextChoices):
     CLEAN = "clean", "Claro"
     NOIR = "noir", "Escuro"
     CLASSIC = "classic", "Clássico"
+    BOLD = "bold", "Vibrante"
+    ATELIER = "atelier", "Ateliê"
 
 
 class Site(TenantModel):
@@ -18,7 +20,7 @@ class Site(TenantModel):
 
     subdomain = models.SlugField(max_length=40, unique=True, null=True, blank=True)
     template = models.CharField(max_length=20, choices=SiteTemplate.choices, default=SiteTemplate.CLEAN)
-    accent = models.CharField(max_length=7, default="#2F6BFF")
+    accent = models.CharField(max_length=7, default="#2456D6")
     draft = models.JSONField(default=dict, blank=True)
     published = models.JSONField(null=True, blank=True)
     published_template = models.CharField(max_length=20, blank=True)

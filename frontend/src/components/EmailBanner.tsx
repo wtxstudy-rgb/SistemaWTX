@@ -39,20 +39,26 @@ export default function EmailBanner() {
   }
 
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-wtx-warn/30 bg-wtx-warn/10 px-4 py-2.5 text-sm sm:px-6 lg:px-10">
-      <MailCheck size={18} className="shrink-0 text-wtx-warn" aria-hidden />
-      <p className="min-w-[18rem] flex-1">
-        <span className="font-medium">Confirme seu e-mail</span> ({user.email}) para liberar a IA e o convite de usuários. Enviamos um link para esse endereço.
-      </p>
-      {message && <span className={`text-xs ${failed ? "text-red-300" : "text-emerald-300"}`}>{message}</span>}
-      <div className="flex gap-2">
-        <button className="btn-secondary !px-3 !py-1.5" onClick={() => void resend()} disabled={busy}>
-          {busy ? "Enviando…" : "Reenviar e-mail"}
-        </button>
-        <button className="btn-ghost !px-3 !py-1.5" onClick={() => void refreshUser()}>
-          Já confirmei
-        </button>
+    <div role="status" className="border-b border-wtx-warn/30 bg-wtx-warn/10 px-4 py-2 text-[13px] sm:px-6 sm:text-sm lg:px-10">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
+          <MailCheck size={16} className="mt-0.5 shrink-0 text-wtx-warn" aria-hidden />
+          <p className="min-w-0 leading-snug">
+            <span className="font-medium">Confirme seu e-mail</span>
+            <span className="hidden sm:inline"> (<span className="break-all">{user.email}</span>)</span> para liberar a IA e o convite de usuários.
+            <span className="hidden sm:inline"> Enviamos um link para esse endereço.</span>
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-1.5">
+          <button className="btn-secondary !px-3 !py-1 text-[13px]" onClick={() => void resend()} disabled={busy}>
+            {busy ? "Enviando…" : "Reenviar e-mail"}
+          </button>
+          <button className="btn-ghost !px-2.5 !py-1 text-[13px]" onClick={() => void refreshUser()}>
+            Já confirmei
+          </button>
+        </div>
       </div>
+      {message && <p className={`mt-1 pl-6 text-xs ${failed ? "text-red-300" : "text-emerald-300"}`}>{message}</p>}
     </div>
   );
 }

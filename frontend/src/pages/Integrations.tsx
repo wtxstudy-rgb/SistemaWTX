@@ -51,7 +51,7 @@ export default function Integrations() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[28px] font-semibold leading-tight">Site, WhatsApp e assistente</h1>
+        <h1 className="text-[22px] font-semibold leading-tight sm:text-[28px]">Site, WhatsApp e assistente</h1>
         <p className="mt-1 text-sm text-wtx-muted">Estado real de cada integração. Nada aparece como ativo sem estar configurado no servidor.</p>
       </div>
       {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}

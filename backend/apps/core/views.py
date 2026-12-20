@@ -1,3 +1,4 @@
+from django.db import connection
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -10,6 +11,13 @@ class HealthView(APIView):
     throttle_classes = []
 
     def get(self, request):
+        if request.query_params.get("deep"):
+            # Verificação completa (usada pelo acordar das 5h): confirma que o banco responde, o que também o acorda no Neon.
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+            except Exception:
+                return Response({"status": "database_unavailable"}, status=503)
         return Response({"status": "ok", "service": "wtx-intelligence"})
 
 

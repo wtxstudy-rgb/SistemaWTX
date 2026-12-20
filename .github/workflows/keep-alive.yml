@@ -1,6 +1,7 @@
 name: Keep alive
 
 # Acorda o backend no Render (plano grátis dorme após ~15 min sem acessos).
+# O tempo limite precisa cobrir a partida a frio do Render (até ~90 s por tentativa): com 3 min o GitHub cancelava a execução.
 # O GitHub pode atrasar execuções agendadas em alguns minutos; é normal.
 on:
   schedule:
@@ -12,9 +13,9 @@ permissions: {}
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - name: Ping backend e site
         run: |
-          curl -fsS --retry 3 --retry-delay 10 --max-time 60 "https://sistemawtx-python.onrender.com/api/core/health/" || echo "backend não respondeu"
+          curl -fsS --retry 2 --retry-delay 10 --max-time 90 "https://sistemawtx-python.onrender.com/api/core/health/" || echo "backend não respondeu"
           curl -fsS --max-time 30 -o /dev/null "https://wtx-intelligence.onrender.com/" || echo "site não respondeu"
