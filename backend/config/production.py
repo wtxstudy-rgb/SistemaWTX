@@ -100,3 +100,8 @@ if _problems:
         "Configuração de produção incompleta. Corrija as variáveis de ambiente abaixo (valores nunca são exibidos):\n- "
         + "\n- ".join(_problems)
     )
+
+# Monitoramento de erros opcional (SENTRY_DSN); ver config/monitoring.py. Sem DSN, não faz nada.
+from .monitoring import init_sentry  # noqa: E402
+
+init_sentry()
