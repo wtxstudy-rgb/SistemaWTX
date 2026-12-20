@@ -18,6 +18,7 @@ export type User = {
   company_name: string | null;
   is_platform_admin: boolean;
   email_verified: boolean;
+  terms_accepted: boolean;
 };
 
 export class ApiError extends Error {

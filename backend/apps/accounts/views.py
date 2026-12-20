@@ -161,6 +161,15 @@ class GoogleLoginView(APIView):
         if user is None:
             user = User.objects.select_related("company").filter(email=email).first()
             if user is None:
+                if request.data.get("accept_terms") is not True:
+                    return Response(
+                        {
+                            "detail": "Ainda não existe conta com este e-mail. Para criar uma, use \"Criar conta\" e marque que "
+                            "aceita os Termos de Uso e a Política de Privacidade.",
+                            "code": "terms_required",
+                        },
+                        status=400,
+                    )
                 user = self._create_account(request, claims, email, sub)
                 created = True
             else:
@@ -206,6 +215,7 @@ class GoogleLoginView(APIView):
             email_verified=True,  # o próprio Google confirmou que o e-mail é dessa pessoa
             google_sub=sub,
         )
+        user.accept_terms()
         start_trial(company)
         log_action("company.registered", request=request, user=user, company=company, target=company, method="google")
         return user
@@ -326,6 +336,19 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        return Response(UserSerializer(request.user).data)
+
+
+class AcceptTermsView(APIView):
+    """Registra o aceite da versão vigente dos Termos e da Política (para contas antigas ou quando o texto mudar)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if request.data.get("accept") is not True:
+            return Response({"detail": "Marque que aceita os Termos de Uso e a Política de Privacidade."}, status=400)
+        request.user.accept_terms()
+        log_action("auth.terms_accepted", request=request, user=request.user, company=request.user.company, version=request.user.terms_version)
         return Response(UserSerializer(request.user).data)
 
 

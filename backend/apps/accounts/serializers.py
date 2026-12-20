@@ -11,12 +11,13 @@ from .models import Company, Role, User
 
 class UserSerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source="company.name", read_only=True, default=None)
+    terms_accepted = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
         fields = (
             "id", "email", "first_name", "last_name", "role",
-            "company", "company_name", "is_platform_admin", "is_active", "email_verified",
+            "company", "company_name", "is_platform_admin", "is_active", "email_verified", "terms_accepted",
         )
         read_only_fields = fields
 
@@ -46,6 +47,12 @@ class RegisterCompanySerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
     first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    accept_terms = serializers.BooleanField(write_only=True)
+
+    def validate_accept_terms(self, value):
+        if value is not True:
+            raise serializers.ValidationError("Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.")
+        return value
 
     def validate_email(self, value):
         value = value.lower()
@@ -70,6 +77,7 @@ class RegisterCompanySerializer(serializers.Serializer):
             company=company,
             role=Role.ADMIN,
         )
+        user.accept_terms()
         return user
 
 

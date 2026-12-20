@@ -55,7 +55,7 @@ def credential(key=KEY, **overrides):
 
 
 def sign_in(token=None, **extra):
-    body = {"credential": token if token is not None else credential(), **extra}
+    body = {"credential": token if token is not None else credential(), "accept_terms": True, **extra}
     return APIClient().post("/api/auth/google/", body, format="json")
 
 

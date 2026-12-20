@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AcceptTermsView,
     CompanyUserViewSet,
     GoogleConfigView,
     GoogleLoginView,
@@ -31,6 +32,7 @@ urlpatterns = [
     path("google/config/", GoogleConfigView.as_view(), name="google-config"),
     path("verify-email/", VerifyEmailView.as_view(), name="verify-email"),
     path("resend-verification/", ResendVerificationView.as_view(), name="resend-verification"),
+    path("accept-terms/", AcceptTermsView.as_view(), name="accept-terms"),
     path("me/", MeView.as_view(), name="me"),
     path("", include(router.urls)),
 ]

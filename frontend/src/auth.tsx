@@ -5,9 +5,9 @@ type AuthState = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (input: { company_name: string; email: string; password: string }) => Promise<void>;
+  register: (input: { company_name: string; email: string; password: string; accept_terms: boolean }) => Promise<void>;
   /** Entra (ou cria a conta) com o token que o botão do Google entrega. */
-  loginWithGoogle: (credential: string, companyName?: string) => Promise<void>;
+  loginWithGoogle: (credential: string, opts?: { companyName?: string; acceptTerms?: boolean }) => Promise<void>;
   logout: () => Promise<void>;
   /** Busca de novo os dados do usuário (ex.: depois de confirmar o e-mail em outra aba). */
   refreshUser: () => Promise<void>;
@@ -50,17 +50,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
-  const register = useCallback(async (input: { company_name: string; email: string; password: string }) => {
+  const register = useCallback(async (input: { company_name: string; email: string; password: string; accept_terms: boolean }) => {
     const data = await api<TokenResponse>("/auth/register/", { method: "POST", body: JSON.stringify(input) });
     clearDataCache();
     setTokens(data.access, data.refresh);
     setUser(data.user);
   }, []);
 
-  const loginWithGoogle = useCallback(async (credential: string, companyName?: string) => {
+  const loginWithGoogle = useCallback(async (credential: string, opts: { companyName?: string; acceptTerms?: boolean } = {}) => {
     const data = await api<TokenResponse>("/auth/google/", {
       method: "POST",
-      body: JSON.stringify({ credential, ...(companyName ? { company_name: companyName } : {}) }),
+      body: JSON.stringify({ credential, ...(opts.companyName ? { company_name: opts.companyName } : {}), ...(opts.acceptTerms ? { accept_terms: true } : {}) }),
     });
     clearDataCache();
     setTokens(data.access, data.refresh);
