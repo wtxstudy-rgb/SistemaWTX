@@ -118,6 +118,14 @@ Antes do deploy:
 
 Para liberar manualmente uma conta (ex.: cliente que não recebe o e-mail), marque "Email verified" no usuário em `/admin/`.
 
+
+## 11. Monitoramento de erros (opcional)
+
+1. Crie uma conta em sentry.io (o plano grátis basta) e um projeto do tipo **Django**.
+2. No Render, serviço do backend, adicione `SENTRY_DSN` com o DSN do projeto e faça o deploy.
+3. Para testar, provoque um erro e veja se aparece no painel do Sentry. Sem `SENTRY_DSN` nada é enviado.
+
+Só vão o erro, o trecho de código e a rota. Corpo das requisições, cookies, cabeçalhos, query string, IP e e-mail são removidos (`backend/config/monitoring.py`).
 ## 9. Login com Google
 
 O botão "Entrar com Google" aparece na tela de login quando o backend tem a variável `GOOGLE_CLIENT_ID`. Sem ela, o botão fica
