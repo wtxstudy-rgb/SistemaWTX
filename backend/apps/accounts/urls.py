@@ -3,6 +3,8 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     CompanyUserViewSet,
+    GoogleConfigView,
+    GoogleLoginView,
     LoginView,
     LogoutView,
     MeView,
@@ -25,6 +27,8 @@ urlpatterns = [
     path("password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
     path("email-test/", EmailTestView.as_view(), name="email-test"),
     path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
+    path("google/", GoogleLoginView.as_view(), name="google-login"),
+    path("google/config/", GoogleConfigView.as_view(), name="google-config"),
     path("verify-email/", VerifyEmailView.as_view(), name="verify-email"),
     path("resend-verification/", ResendVerificationView.as_view(), name="resend-verification"),
     path("me/", MeView.as_view(), name="me"),

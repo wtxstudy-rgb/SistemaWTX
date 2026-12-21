@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status, viewsets
@@ -25,8 +26,9 @@ from apps.core.audit import client_ip, log_action
 from apps.billing.services import start_trial
 from apps.core.permissions import EmailVerified, IsCompanyAdmin
 
+from . import google_auth
 from .email_verification import read_token, send_verification_email
-from .models import User
+from .models import Company, Role, User
 from .session_cookie import (
     apply_to_response,
     clear_refresh_cookie,
@@ -105,6 +107,108 @@ class RegisterCompanyView(APIView):
         )
         apply_to_response(request, response)
         return response
+
+
+class GoogleConfigView(APIView):
+    """Client ID público para o frontend desenhar o botão do Google (ou null se o recurso não estiver ligado)."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"client_id": settings.GOOGLE_CLIENT_ID or None})
+
+
+class GoogleLoginView(APIView):
+    """Entra (ou cria a conta) com o token do botão "Entrar com Google".
+
+    Regras de segurança:
+    - o Google precisa ter confirmado o e-mail;
+    - conta existente só é vinculada se o e-mail dela já foi confirmado aqui (senão, quem cadastrou o e-mail de outra pessoa
+      com uma senha conhecida continuaria dentro da conta depois que a dona entrasse pelo Google);
+    - depois de vinculada, a conta é reconhecida pelo identificador do Google (`sub`), não só pelo e-mail;
+    - super administradores da plataforma entram só com senha.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    @staticmethod
+    def _refuse(message, code=403):
+        return Response({"detail": message}, status=code)
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            return self._refuse("O login com Google não está disponível.", 503)
+        credential = request.data.get("credential")
+        if not isinstance(credential, str) or not credential or len(credential) > 4096:
+            return self._refuse("Não foi possível validar o login com Google. Tente de novo.", 400)
+        try:
+            claims = google_auth.verify_credential(credential)
+        except google_auth.GoogleUnavailable:
+            return self._refuse("Não foi possível falar com o Google agora. Tente de novo em instantes.", 503)
+        except google_auth.InvalidGoogleToken:
+            log_action("auth.google_login_failed", request=request)
+            return self._refuse("Não foi possível validar o login com Google. Tente de novo.", 400)
+
+        email = str(claims.get("email") or "").strip().lower()
+        if not email or claims.get("email_verified") not in (True, "true"):
+            return self._refuse("O Google não confirmou o e-mail desta conta.", 400)
+        sub = str(claims["sub"])
+
+        created = False
+        user = User.objects.select_related("company").filter(google_sub=sub).first()
+        if user is None:
+            user = User.objects.select_related("company").filter(email=email).first()
+            if user is None:
+                user = self._create_account(request, claims, email, sub)
+                created = True
+            else:
+                if user.google_sub and user.google_sub != sub:
+                    return self._refuse("Este e-mail já está vinculado a outra conta Google.")
+                if not user.email_verified and not user.is_platform_admin:
+                    return self._refuse(
+                        "Já existe uma conta com este e-mail que ainda não foi confirmada. Abra o link de confirmação que "
+                        "enviamos por e-mail ou use \"Esqueci minha senha\" e depois entre."
+                    )
+        if user.is_platform_admin:
+            return self._refuse("Esta conta entra apenas com e-mail e senha.")
+        if not user.is_active or (user.company_id and not user.company.is_active):
+            return self._refuse("Esta conta está desativada ou suspensa.")
+        if user.google_sub != sub:
+            user.google_sub = sub
+            user.save(update_fields=["google_sub"])
+            log_action("auth.google_linked", request=request, user=user, company=user.company)
+
+        refresh = LoginSerializer.get_token(user)
+        response = Response(
+            {"access": str(refresh.access_token), "refresh": str(refresh), "user": UserSerializer(user).data, "created": created},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+        if not created:
+            log_action("auth.login", request=request, user=user, method="google")
+        apply_to_response(request, response)
+        return response
+
+    @staticmethod
+    @transaction.atomic
+    def _create_account(request, claims, email, sub):
+        name = str(request.data.get("company_name") or "").strip()[:150]
+        name = name or str(claims.get("name") or "").strip()[:150] or email.split("@")[0]
+        company = Company.objects.create(name=name, slug=Company.unique_slug(name))
+        user = User.objects.create_user(
+            email=email,
+            password=None,  # sem senha: entra pelo Google (e pode definir uma depois em "Esqueci minha senha")
+            first_name=str(claims.get("given_name") or "")[:150],
+            last_name=str(claims.get("family_name") or "")[:150],
+            company=company,
+            role=Role.ADMIN,
+            email_verified=True,  # o próprio Google confirmou que o e-mail é dessa pessoa
+            google_sub=sub,
+        )
+        start_trial(company)
+        log_action("company.registered", request=request, user=user, company=company, target=company, method="google")
+        return user
 
 
 def _reset_base_url() -> str:
