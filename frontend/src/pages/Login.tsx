@@ -38,6 +38,7 @@ export default function Login() {
   const { user, login, register, loginWithGoogle } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [company, setCompany] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,9 +48,13 @@ export default function Login() {
   const onGoogle = useCallback(
     async (credential: string) => {
       setError(null);
+      if (mode === "register" && !accepted) {
+        setError("Para criar a conta, marque que você aceita os Termos de Uso e a Política de Privacidade.");
+        return;
+      }
       setBusy(true);
       try {
-        await loginWithGoogle(credential, mode === "register" ? company.trim() : undefined);
+        await loginWithGoogle(credential, mode === "register" ? { companyName: company.trim(), acceptTerms: true } : {});
       } catch (err) {
         if (err instanceof ApiError && err.status === 429) setError("Muitas tentativas. Aguarde um minuto e tente novamente.");
         else if (err instanceof ApiError && err.status === 0) setError("Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.");
@@ -58,7 +63,7 @@ export default function Login() {
         setBusy(false);
       }
     },
-    [loginWithGoogle, mode, company],
+    [loginWithGoogle, mode, company, accepted],
   );
 
   if (user) return <Navigate to="/" replace />;
@@ -69,7 +74,7 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === "login") await login(email, password);
-      else await register({ company_name: company, email, password });
+      else await register({ company_name: company, email, password, accept_terms: accepted });
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) setError("Muitas tentativas. Aguarde um minuto e tente novamente.");
       else if (err instanceof ApiError && err.status === 401) setError("E-mail ou senha incorretos, ou conta suspensa.");
@@ -128,6 +133,16 @@ export default function Login() {
             </div>
           )}
 
+          {mode === "register" && (
+            <label className="flex items-start gap-3 px-1 text-sm text-wtx-muted">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#3d8bff]" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} required />
+              <span>
+                Li e aceito os <Link to="/termos" target="_blank" className="text-wtx-blue-text underline-offset-2 hover:underline">Termos de Uso</Link> e a{" "}
+                <Link to="/privacidade" target="_blank" className="text-wtx-blue-text underline-offset-2 hover:underline">Política de Privacidade</Link>.
+              </span>
+            </label>
+          )}
+
           <button
             className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#3d8bff] to-[#1f5fff] py-3 text-lg font-semibold text-white shadow-[0_0_28px_rgba(47,107,255,0.55)] transition hover:brightness-110 disabled:opacity-60"
             disabled={busy}
@@ -175,9 +190,11 @@ export default function Login() {
           {mode === "login" ? "Ainda não tem conta? Cadastre sua empresa" : "Já tem conta? Entrar"}
         </button>
 
-        <p className="mt-4 text-center text-xs leading-relaxed [@media(max-height:720px)]:hidden text-wtx-muted">
-          Ao continuar, você concorda com os nossos <Link to="/termos" className="text-[#3d8bff] hover:underline">Termos de Uso</Link> e <Link to="/privacidade" className="text-[#3d8bff] hover:underline">Política de Privacidade</Link>.
+        {mode === "login" && (
+          <p className="mt-4 text-center text-xs leading-relaxed [@media(max-height:720px)]:hidden text-wtx-muted">
+          Ao continuar, você concorda com os nossos <Link to="/termos" className="text-wtx-blue-text hover:underline">Termos de Uso</Link> e <Link to="/privacidade" className="text-wtx-blue-text hover:underline">Política de Privacidade</Link>.
         </p>
+        )}
       </div>
     </div>
   );

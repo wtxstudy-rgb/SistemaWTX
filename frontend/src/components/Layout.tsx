@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { MENU } from "../menu";
 import EmailBanner from "./EmailBanner";
+import TermsGate from "./TermsGate";
 import Logo from "./Logo";
 import { Spinner } from "./ui";
 import TokenWidget from "./TokenWidget";
@@ -101,6 +102,7 @@ export default function Layout() {
           <Logo size={28} />
         </header>
         <EmailBanner />
+        <TermsGate />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:px-10 lg:py-8">
           <div className="mx-auto h-full max-w-[72rem]">
             <Suspense fallback={<Spinner />}>
