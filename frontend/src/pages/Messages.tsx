@@ -146,7 +146,7 @@ function Templates({ status, canWrite }: { status: Status; canWrite: boolean }) 
 
   return (
     <div>
-      {canWrite && <div className="mb-4 flex justify-end"><button className="btn-primary" onClick={() => setEditing("new")}><Plus size={16} /> Novo modelo</button></div>}
+      {canWrite && <div className="mb-4 flex justify-end"><button className="btn-primary w-full justify-center sm:w-auto" onClick={() => setEditing("new")}><Plus size={16} /> Novo modelo</button></div>}
       <ErrorBanner error={error} />
       {!data && !error && <Spinner />}
       {data && data.results.length === 0 && <Empty icon={Mail}>Nenhum modelo ainda. Um modelo é o texto pronto que você reaproveita em avisos e campanhas.</Empty>}
@@ -546,7 +546,7 @@ export default function Messages() {
           <div role="tablist" className="mb-5 flex gap-1 overflow-x-auto border-b border-wtx-border">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={`whitespace-nowrap px-4 py-2.5 text-sm font-medium ${tab === t.id ? "border-b-2 border-wtx-blue text-wtx-text" : "text-wtx-muted hover:text-wtx-text"}`}>
+                className={`flex-1 whitespace-nowrap px-2 py-2.5 text-[13px] font-medium sm:flex-none sm:px-4 sm:text-sm ${tab === t.id ? "border-b-2 border-wtx-blue text-wtx-text" : "text-wtx-muted hover:text-wtx-text"}`}>
                 {t.label}
               </button>
             ))}

@@ -29,6 +29,11 @@ export default function Layout() {
   // fecha o menu móvel ao trocar de página
   useEffect(() => setOpen(false), [pathname]);
 
+  // Barra de baixo (só no celular): os 4 destinos mais usados + "Menu" com o resto, ao alcance do polegar.
+  const QUICK = ["/", "/crm", "/ai-chat", "/clientes"];
+  const quick = QUICK.map((p) => navItems.find((n) => n.path === p)).filter((n): n is (typeof navItems)[number] => Boolean(n));
+  const SHORT: Record<string, string> = { "/crm": "Funil", "/ai-chat": "Assistente", "/": "Início" };
+
   const sidebar = (
     <nav className="flex h-full flex-col" aria-label="Menu principal">
       <div className="px-5 pb-4 pt-5">
@@ -110,6 +115,36 @@ export default function Layout() {
             </Suspense>
           </div>
         </main>
+        <nav
+          aria-label="Atalhos"
+          className="grid shrink-0 border-t border-wtx-border/70 bg-wtx-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+          style={{ gridTemplateColumns: `repeat(${quick.length + 1}, minmax(0, 1fr))` }}
+        >
+          {quick.map(({ path, label, icon: Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              end={path === "/"}
+              className={({ isActive }) =>
+                `flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-tight transition-colors ${
+                  isActive ? "font-medium text-wtx-blue-text" : "text-wtx-muted active:text-wtx-text"
+                }`
+              }
+            >
+              <Icon size={20} aria-hidden />
+              <span className="max-w-full truncate">{SHORT[path] ?? label}</span>
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-tight text-wtx-muted active:text-wtx-text"
+          >
+            <Menu size={20} aria-hidden />
+            <span>Menu</span>
+          </button>
+        </nav>
       </div>
     </div>
   );
