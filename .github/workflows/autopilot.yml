@@ -1,0 +1,67 @@
+name: Piloto automático
+
+# Todo dia às 09:00 em Brasília (12:00 UTC) pega o próximo item de docs/BACKLOG.md e abre UM Pull Request.
+# Só roda se o segredo ANTHROPIC_API_KEY existir (sem ele, o job termina sem fazer nada).
+# Nunca faz merge. Para pausar: desative este workflow na aba Actions.
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: autopilot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Sem chave, nada a fazer
+        if: env.HAS_KEY != 'true'
+        run: echo "ANTHROPIC_API_KEY não configurada; piloto automático desligado."
+
+      - name: Não acumular PRs
+        id: gate
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label autopilot --json number --jq 'length')
+          echo "PRs do piloto abertos: $open"
+          if [ "$open" -ge 2 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true' && steps.gate.outputs.skip != 'true'
+
+      - uses: actions/setup-python@v5
+        if: env.HAS_KEY == 'true' && steps.gate.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true' && steps.gate.outputs.skip != 'true'
+        with:
+          node-version: "20"
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_KEY == 'true' && steps.gate.outputs.skip != 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --max-turns 60
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(gh pr edit:*),Bash(python:*),Bash(pip:*),Bash(pytest:*),Bash(npm:*),Bash(npx:*)"
+          prompt: |
+            Leia CLAUDE.md e docs/BACKLOG.md. Pegue o PRIMEIRO item de "Código" ainda sem [x] e que ainda não tenha PR aberto
+            (confira com `gh pr list`). Crie uma branch `autopilot/<assunto-curto>` a partir da main, implemente só esse item,
+            escreva testes, rode `cd backend && pytest` e `cd frontend && npx tsc --noEmit && npm run build`. Se algo falhar e
+            você não conseguir corrigir, NÃO abra PR: pare e explique no resumo do job. Se passar, faça push e abra o PR com
+            `gh pr create --label autopilot`, descrevendo o que mudou, como testou e riscos. Não faça merge, não altere
+            workflows, não toque em segredos nem em variáveis de ambiente. Se não houver mais itens, não faça nada.
