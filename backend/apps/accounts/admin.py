@@ -20,7 +20,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Pessoal", {"fields": ("first_name", "last_name")}),
-        ("Empresa e função", {"fields": ("company", "role", "is_platform_admin", "email_verified")}),
+        ("Empresa e função", {"fields": ("company", "role", "is_platform_admin", "email_verified", "google_sub")}),
         ("Permissões", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Datas", {"fields": ("last_login", "date_joined")}),
     )

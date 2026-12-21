@@ -15,7 +15,7 @@ LINK = re.compile(r"/confirmar-email#token=(\S+)")
 
 def register(email="dono@acme.com"):
     return APIClient().post(
-        "/api/auth/register/", {"company_name": "Acme Ltda", "email": email, "password": PASSWORD}, format="json"
+        "/api/auth/register/", {"company_name": "Acme Ltda", "email": email, "password": PASSWORD, "accept_terms": True}, format="json"
     )
 
 

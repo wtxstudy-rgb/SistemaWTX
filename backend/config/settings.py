@@ -167,6 +167,7 @@ REST_FRAMEWORK = {
         "password_reset": "5/hour",
         "email_verify": "20/hour",
         "email_resend": "5/hour",
+        "privacy": "10/hour",
         "ai": "30/min",
         "ai_test": "6/min",
         "assistant": os.environ.get("ASSISTANT_RATE", "20/min"),
@@ -174,6 +175,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,
 }
+
+# Login com Google: Client ID público do tipo "Aplicativo da Web" (Google Cloud Console). Vazio = botão desativado.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "15"))),

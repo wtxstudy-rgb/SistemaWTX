@@ -220,6 +220,10 @@ class AgentViewSet(viewsets.ModelViewSet):
         return Response(data)
 
     def perform_update(self, serializer):
+        from apps.billing.limits import enforce_agents
+
+        if serializer.validated_data.get("is_enabled") and not serializer.instance.is_enabled:
+            enforce_agents(self.request.user.company, serializer.instance)
         agent = serializer.save()
         log_action("ai.agent.updated", request=self.request, target=agent, code=agent.code, enabled=agent.is_enabled)
 

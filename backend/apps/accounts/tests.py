@@ -38,7 +38,7 @@ class TestRegisterAndLogin:
     def test_register_creates_company_admin_and_trial(self, api):
         res = api.post(
             "/api/auth/register/",
-            {"company_name": "Acme Ltda", "email": "Dono@Acme.com", "password": PASSWORD},
+            {"company_name": "Acme Ltda", "email": "Dono@Acme.com", "password": PASSWORD, "accept_terms": True},
             format="json",
         )
         assert res.status_code == 201
@@ -52,7 +52,7 @@ class TestRegisterAndLogin:
     def test_register_rejects_weak_password(self, api):
         res = api.post(
             "/api/auth/register/",
-            {"company_name": "Acme", "email": "a@acme.com", "password": "12345678"},
+            {"company_name": "Acme", "email": "a@acme.com", "password": "12345678", "accept_terms": True},
             format="json",
         )
         assert res.status_code == 400
@@ -61,7 +61,7 @@ class TestRegisterAndLogin:
         make_user(make_company("A"), "dup@a.com")
         res = api.post(
             "/api/auth/register/",
-            {"company_name": "B", "email": "DUP@a.com", "password": PASSWORD},
+            {"company_name": "B", "email": "DUP@a.com", "password": PASSWORD, "accept_terms": True},
             format="json",
         )
         assert res.status_code == 400

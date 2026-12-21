@@ -126,3 +126,42 @@ Para liberar manualmente uma conta (ex.: cliente que não recebe o e-mail), marq
 3. Para testar, provoque um erro e veja se aparece no painel do Sentry. Sem `SENTRY_DSN` nada é enviado.
 
 Só vão o erro, o trecho de código e a rota. Corpo das requisições, cookies, cabeçalhos, query string, IP e e-mail são removidos (`backend/config/monitoring.py`).
+## 9. Login com Google
+
+O botão "Entrar com Google" aparece na tela de login quando o backend tem a variável `GOOGLE_CLIENT_ID`. Sem ela, o botão fica
+desativado ("Em breve") e nada mais muda. Não há segredo: o Client ID é público.
+
+**Criar o Client ID (uma vez, ~10 min)**
+
+1. Em https://console.cloud.google.com crie (ou escolha) um projeto.
+2. **APIs e serviços → Tela de permissão OAuth**: tipo "Externo", nome do app "WTX Intelligence", e-mail de suporte e de contato.
+   Escopos: os padrões (`email`, `profile`, `openid`) bastam, não precisa adicionar nenhum.
+3. **Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web.**
+4. Em **Origens JavaScript autorizadas** coloque o endereço do site, exatamente como aparece no navegador
+   (ex.: `https://app.seudominio.com`; para testar localmente, `http://localhost:5173`). **Não** precisa de "URI de redirecionamento".
+5. Copie o ID (termina em `.apps.googleusercontent.com`).
+6. No Render, no serviço do **backend**, crie `GOOGLE_CLIENT_ID` com esse valor e faça o deploy.
+7. Na tela de permissão, clique em **Publicar app** (sai de "Teste"). Em "Teste", só e-mails cadastrados como testadores entram.
+
+**Como funciona**
+
+- Quem não tem conta: o Google cria a empresa (14 dias de teste) com o nome digitado em "Criar conta", ou o nome da pessoa no Google.
+  O e-mail já nasce confirmado (o Google atesta que é da pessoa), então a IA e o convite de usuários já ficam liberados.
+- Quem já tem conta com o mesmo e-mail **confirmado**: o Google é vinculado a ela e a senha antiga continua valendo.
+- Conta com o mesmo e-mail ainda **não confirmada**: recusado de propósito (evita que alguém que cadastrou o e-mail de outra pessoa
+  continue dentro da conta quando a dona entrar pelo Google). A pessoa confirma o e-mail pelo link ou usa "Esqueci minha senha".
+- Super administradores da plataforma entram só com senha. Contas criadas pelo Google não têm senha até a pessoa usar "Esqueci minha senha".
+- O site só aceita tokens emitidos para o **seu** Client ID (conferência de assinatura, destinatário, emissor e validade).
+- O `nginx.prod.conf` já libera `accounts.google.com` na política de segurança (CSP). Se você usar outro proxy na frente, libere
+  `script-src`/`style-src`/`frame-src` para `https://accounts.google.com/gsi/`.
+
+Para desvincular uma conta (ex.: a pessoa trocou de conta Google), limpe o campo "Google sub" do usuário em `/admin/`.
+
+
+## 10. Termos, Privacidade e direitos do titular (LGPD)
+
+- **Dados da empresa nos textos:** preencha `frontend/src/legal.ts` (razão social, CNPJ, e-mail de contato/encarregado, foro). Campos vazios não aparecem nas páginas `/termos` e `/privacidade`.
+- **Nova versão dos textos:** mude `versao` em `frontend/src/legal.ts` **e** `CURRENT_TERMS_VERSION` em `backend/apps/accounts/terms.py` (um teste confere que são iguais). Todos os usuários verão o pedido de novo aceite no próximo acesso.
+- **Aceite:** o cadastro (e conta nova pelo Google) exige o aceite; ficam gravados `terms_version` e `terms_accepted_at` no usuário.
+- **Direitos do titular:** em *Configurações > Privacidade e dados* a pessoa baixa os próprios dados, o administrador baixa os dados da empresa e qualquer um exclui a conta (`/api/auth/me/export/`, `/api/auth/company/export/`, `/api/auth/me/delete/`).
+- **Exclusão:** a conta é anonimizada. Quem é a única pessoa da empresa apaga também os dados da empresa e cancela a assinatura no Mercado Pago antes. O extrato financeiro de tokens (imutável) e os registros de acesso são mantidos pelo prazo legal; confirme esse prazo com seu contador/advogado.

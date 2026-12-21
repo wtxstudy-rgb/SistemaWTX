@@ -67,10 +67,19 @@ class User(AbstractUser):
     is_platform_admin = models.BooleanField(
         default=False, help_text="Superadministrador WTX. Não pertence a nenhuma empresa."
     )
+    google_sub = models.CharField(
+        max_length=64, null=True, blank=True, unique=True,
+        help_text="Identificador estável da conta Google vinculada (campo `sub`). Vazio se nunca entrou com Google.",
+    )
     email_verified = models.BooleanField(
         default=False,
         help_text="O dono do endereço abriu o link de confirmação enviado por e-mail. Sem isso, IA e convite de usuários ficam travados.",
     )
+    terms_version = models.CharField(
+        max_length=20, blank=True, default="",
+        help_text="Versão dos Termos de Uso e da Política de Privacidade que a pessoa aceitou. Vazio = ainda não aceitou.",
+    )
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD = "email"
@@ -82,6 +91,22 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.email
+
+    def accept_terms(self, save=True):
+        from django.utils import timezone
+
+        from .terms import CURRENT_TERMS_VERSION
+
+        self.terms_version = CURRENT_TERMS_VERSION
+        self.terms_accepted_at = timezone.now()
+        if save:
+            self.save(update_fields=["terms_version", "terms_accepted_at"])
+
+    @property
+    def terms_accepted(self):
+        from .terms import CURRENT_TERMS_VERSION
+
+        return self.terms_version == CURRENT_TERMS_VERSION
 
     def save(self, *args, **kwargs):
         self.email = (self.email or "").lower()

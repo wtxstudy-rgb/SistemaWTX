@@ -25,6 +25,21 @@ def enforce_contacts(company):
         raise PermissionDenied(f"O plano {plan.name} permite até {plan.max_contacts:,} contatos. Faça upgrade para cadastrar mais.".replace(",", "."))
 
 
+def enforce_agents(company, agent):
+    """Ligar mais um agente só é permitido enquanto o total de agentes ativos for menor que o limite do plano.
+
+    Só olha para quem está sendo LIGADO agora: agentes que já estão ligados continuam funcionando mesmo acima do limite.
+    """
+    from apps.ai.models import AgentConfig
+
+    plan = _plan(company)
+    if plan is None or plan.max_agents <= 0:
+        return
+    active = AgentConfig.objects.for_company(company).filter(is_enabled=True).exclude(pk=agent.pk).count()
+    if active >= plan.max_agents:
+        raise PermissionDenied(f"O plano {plan.name} permite até {plan.max_agents} agente(s) ativo(s). Desligue outro agente ou faça upgrade.")
+
+
 class _ByteLength(Func):
     """Tamanho em BYTES (UTF-8) do texto, calculado no próprio banco. `LENGTH` do Django conta caracteres."""
 
