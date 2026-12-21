@@ -81,7 +81,7 @@ function UsageTab() {
   const pct = m.token_limit ? Math.min(100, Math.round((m.tokens / m.token_limit) * 100)) : 0;
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Tokens no mês" value={n(m.tokens)} hint={`${n(m.input_tokens)} entrada · ${n(m.output_tokens)} saída`} />
         <Stat label="Franquia do plano" value={`${pct}%`} hint={`de ${n(m.token_limit)} tokens`} />
         <Stat label="Custo estimado no mês" value={usd(m.cost_usd)} hint={m.calls_without_price ? `${m.calls_without_price} chamada(s) sem preço conhecido não entram` : "estimativa, não é a fatura do provedor"} />
