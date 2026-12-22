@@ -51,6 +51,10 @@ class Canceled(Exception):
     pass
 
 
+class _SkipLLMPlan(Exception):
+    """Sinal interno: neste modo o plano é por palavras-chave, sem gastar uma chamada de IA."""
+
+
 class AIConfigError(Exception):
     """Configuração impede a execução (por exemplo, nenhum provedor com chave cadastrada)."""
 
@@ -321,6 +325,8 @@ class Orchestrator:
         )
         plan = None
         try:
+            if self.ex.mode not in settings.AI_LLM_PLAN_MODES:
+                raise _SkipLLMPlan()
             call = self._make_call(
                 "master", "plan", "Planeje quais especialistas devem trabalhar nesta solicitação e com qual tarefa.",
                 max_tokens=500, system_extra=instructions,
@@ -329,6 +335,8 @@ class Orchestrator:
             if run.status == RunStatus.COMPLETED:
                 plan = parse_plan(run.output, allowed, limit)
                 self.ex.plan_source = "llm" if plan else ""
+        except _SkipLLMPlan:
+            pass
         except LimitExceeded as exc:
             if exc.hard:
                 raise

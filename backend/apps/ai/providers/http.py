@@ -1,4 +1,5 @@
 import re
+import threading
 
 import httpx
 from django.conf import settings
@@ -26,9 +27,30 @@ def _message(response: httpx.Response) -> str:
     return ""
 
 
+_client: httpx.Client | None = None
+_client_lock = threading.Lock()
+
+
+def _http() -> httpx.Client:
+    """Cliente compartilhado: reaproveita a conexão TLS com o provedor (economiza ~100-300 ms por chamada).
+
+    O httpx.Client é seguro entre threads. Cada requisição leva a chave no próprio cabeçalho, então nada
+    sensível fica guardado no cliente.
+    """
+    global _client
+    if _client is None:
+        with _client_lock:
+            if _client is None:
+                _client = httpx.Client(
+                    timeout=settings.AI_REQUEST_TIMEOUT,
+                    limits=httpx.Limits(max_connections=32, max_keepalive_connections=16, keepalive_expiry=45),
+                )
+    return _client
+
+
 def post_json(url: str, *, headers: dict, body: dict) -> dict:
     try:
-        response = httpx.post(url, headers=headers, json=body, timeout=settings.AI_REQUEST_TIMEOUT)
+        response = _http().post(url, headers=headers, json=body)
     except httpx.TimeoutException:
         raise ProviderUnavailable("Tempo esgotado ao consultar o provedor.")
     except httpx.HTTPError:

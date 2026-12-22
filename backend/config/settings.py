@@ -206,6 +206,10 @@ AI_STALE_SECONDS = int(os.environ.get("AI_STALE_SECONDS", "120"))  # sem batimen
 AI_ALLOW_MOCK = env_bool("AI_ALLOW_MOCK", DEBUG)
 # Executa a orquestração dentro da própria requisição (sem worker Celery). Apenas desenvolvimento e testes.
 AI_RUN_INLINE = env_bool("AI_RUN_INLINE", False)
+# Modos em que o Master gasta uma chamada de IA só para planejar quais especialistas usar. Nos demais, um roteamento
+# por palavras-chave decide na hora (economiza uma ida completa ao provedor, normalmente 2-6 s).
+# Para voltar ao plano por IA em todos os modos colaborativos: AI_LLM_PLAN_MODES=collaborative,deep
+AI_LLM_PLAN_MODES = {m.strip() for m in os.environ.get("AI_LLM_PLAN_MODES", "deep").split(",") if m.strip()}
 AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "60"))
 # Teto de tokens (entrada + saída) de uma única execução, para evitar custos descontrolados.
 AI_MAX_TOKENS_PER_EXECUTION = int(os.environ.get("AI_MAX_TOKENS_PER_EXECUTION", "60000"))

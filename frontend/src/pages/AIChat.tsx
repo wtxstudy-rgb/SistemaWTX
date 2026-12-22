@@ -130,7 +130,7 @@ export default function AIChat() {
       } catch (e) {
         setError(e);
       }
-    }, 1500);
+    }, 800);
     return () => clearInterval(timer);
   }, [executionId, running, loadList]);
 

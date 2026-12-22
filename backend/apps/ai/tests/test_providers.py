@@ -91,14 +91,14 @@ class FakeResponse:
     [(401, ProviderAuthError), (403, ProviderAuthError), (404, ProviderError), (429, ProviderUnavailable), (503, ProviderUnavailable)],
 )
 def test_http_status_mapping(monkeypatch, status, exc):
-    monkeypatch.setattr(http_mod.httpx, "post", lambda *a, **k: FakeResponse(status, {}))
+    monkeypatch.setattr(http_mod, "_http", lambda: type("C", (), {"post": staticmethod(lambda *a, **k: FakeResponse(status, {}))})())
     with pytest.raises(exc):
         http_mod.post_json("https://x", headers={}, body={})
 
 
 def test_error_detail_redacts_key_like_strings(monkeypatch):
     payload = {"error": {"message": "bad key sk-ABCDEFGHIJKLMNOP provided"}}
-    monkeypatch.setattr(http_mod.httpx, "post", lambda *a, **k: FakeResponse(400, payload))
+    monkeypatch.setattr(http_mod, "_http", lambda: type("C", (), {"post": staticmethod(lambda *a, **k: FakeResponse(400, payload))})())
     with pytest.raises(ProviderError) as e:
         http_mod.post_json("https://x", headers={}, body={})
     assert "ABCDEFGH" not in str(e.value)
@@ -111,3 +111,9 @@ def test_network_failure_is_unavailable(monkeypatch):
     monkeypatch.setattr(http_mod.httpx, "post", boom)
     with pytest.raises(ProviderUnavailable):
         http_mod.post_json("https://x", headers={}, body={})
+
+
+def test_http_client_is_shared_and_keeps_connections_alive():
+    first, second = http_mod._http(), http_mod._http()
+    assert first is second
+    assert "Authorization" not in first.headers and "x-goog-api-key" not in first.headers  # nenhuma chave fica no cliente

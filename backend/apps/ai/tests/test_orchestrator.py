@@ -31,7 +31,8 @@ def test_quick_mode_with_mock(company, admin):
     assert r.agent == "master" and r.provider == "mock" and ex.total_input_tokens > 0
 
 
-def test_collaborative_flow_has_plan_work_review_final(company, admin):
+def test_collaborative_flow_has_plan_work_review_final(company, admin, settings):
+    settings.AI_LLM_PLAN_MODES = {"collaborative", "deep"}
     ex = run(new_execution(company, admin, Mode.COLLABORATIVE))
     assert ex.status == ExecutionStatus.COMPLETED
     phases = [r.phase for r in ex.runs.order_by("step", "id")]
@@ -127,6 +128,7 @@ def test_call_limit_stops_with_partial_result(company, admin, settings):
 
 
 def test_token_cap_per_execution(company, admin, settings):
+    settings.AI_LLM_PLAN_MODES = {"collaborative", "deep"}
     settings.AI_MAX_TOKENS_PER_EXECUTION = 1
     ex = run(new_execution(company, admin, Mode.COLLABORATIVE))
     # A primeira chamada (plano) excede o teto; trabalho não continua, mas a execução termina de forma definida.
@@ -163,7 +165,8 @@ def test_cancel_before_start(company, admin):
     assert ex.status == ExecutionStatus.CANCELED and ex.runs.count() == 0
 
 
-def test_cancel_between_waves(company, admin, monkeypatch):
+def test_cancel_between_waves(company, admin, monkeypatch, settings):
+    settings.AI_LLM_PLAN_MODES = {"collaborative", "deep"}
     ex = new_execution(company, admin, Mode.COLLABORATIVE)
     original = orch_mod.run_call
 
@@ -219,3 +222,17 @@ def test_api_keys_not_leaked_into_runs(company, admin, monkeypatch):
     for r in ex.runs.all():
         assert "TOPSECRET" not in (r.task + r.output + r.error)
     assert "TOPSECRET" not in cred.api_key_encrypted
+
+
+def test_collaborative_default_skips_llm_plan_call(company, admin):
+    ex = run(new_execution(company, admin, Mode.COLLABORATIVE, "campanha de marketing para vender mais"))
+    assert ex.status == ExecutionStatus.COMPLETED
+    assert ex.runs.filter(phase="plan").count() == 0
+    assert ex.plan_source == "heuristic"
+    assert ex.runs.filter(phase="work").count() >= 1 and ex.runs.filter(phase="final").count() == 1
+
+
+def test_deep_still_uses_llm_plan(company, admin):
+    ex = run(new_execution(company, admin, Mode.DEEP))
+    assert ex.runs.filter(phase="plan").count() == 1
+    assert ex.plan_source == "llm"
