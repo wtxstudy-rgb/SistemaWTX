@@ -12,12 +12,13 @@ from .models import Company, Role, User
 class UserSerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source="company.name", read_only=True, default=None)
     terms_accepted = serializers.BooleanField(read_only=True)
+    mfa_enabled = serializers.BooleanField(source="totp_enabled", read_only=True)
 
     class Meta:
         model = User
         fields = (
             "id", "email", "first_name", "last_name", "role",
-            "company", "company_name", "is_platform_admin", "is_active", "email_verified", "terms_accepted",
+            "company", "company_name", "is_platform_admin", "is_active", "email_verified", "terms_accepted", "mfa_enabled",
         )
         read_only_fields = fields
 
@@ -30,6 +31,11 @@ class LoginSerializer(TokenObtainPairSerializer):
         user = self.user
         if user.company_id and not user.company.is_active:
             raise AuthenticationFailed("A conta da empresa está suspensa.", "company_suspended")
+        if user.totp_enabled:
+            # Senha certa, mas falta o segundo fator: nenhum token é emitido até o código ser confirmado.
+            from . import mfa
+
+            return {"mfa_required": True, "mfa_token": mfa.make_login_token(user)}
         data["user"] = UserSerializer(user).data
         return data
 

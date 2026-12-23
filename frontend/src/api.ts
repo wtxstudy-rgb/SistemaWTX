@@ -19,6 +19,7 @@ export type User = {
   is_platform_admin: boolean;
   email_verified: boolean;
   terms_accepted: boolean;
+  mfa_enabled?: boolean;
 };
 
 export class ApiError extends Error {

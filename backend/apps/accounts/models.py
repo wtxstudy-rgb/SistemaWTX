@@ -80,6 +80,10 @@ class User(AbstractUser):
         help_text="Versão dos Termos de Uso e da Política de Privacidade que a pessoa aceitou. Vazio = ainda não aceitou.",
     )
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    totp_enabled = models.BooleanField(default=False, help_text="Verificação em duas etapas ligada.")
+    totp_secret_enc = models.CharField(max_length=255, blank=True, default="", help_text="Segredo do autenticador, criptografado.")
+    totp_last_step = models.BigIntegerField(default=0, help_text="Último passo de 30 s já aceito (impede reutilizar um código).")
+    recovery_codes = models.JSONField(default=list, blank=True, help_text="Hashes dos códigos de recuperação ainda não usados.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD = "email"

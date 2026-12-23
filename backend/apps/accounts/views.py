@@ -6,7 +6,7 @@ from django.contrib.auth import password_validation
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core import signing
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
@@ -26,7 +26,7 @@ from apps.core.audit import client_ip, log_action
 from apps.billing.services import start_trial
 from apps.core.permissions import EmailVerified, IsCompanyAdmin
 
-from . import google_auth, lockout
+from . import google_auth, lockout, mfa
 from .email_verification import read_token, send_verification_email
 from .models import Company, Role, User
 from .session_cookie import (
@@ -66,6 +66,9 @@ class LoginView(TokenObtainPairView):
         except AuthenticationFailed:
             self._register_failure(request)
             raise
+        if response.status_code == 200 and isinstance(response.data, dict) and response.data.get("mfa_required"):
+            lockout.clear(email)  # senha correta; a verificação em duas etapas tem contador e bloqueio próprios
+            return response
         if response.status_code == 200:
             lockout.clear(email)
             user = User.objects.filter(email=str(request.data.get("email", "")).lower()).first()
@@ -189,6 +192,9 @@ class GoogleLoginView(APIView):
             user.google_sub = sub
             user.save(update_fields=["google_sub"])
             log_action("auth.google_linked", request=request, user=user, company=user.company)
+
+        if user.totp_enabled:
+            return Response({"mfa_required": True, "mfa_token": mfa.make_login_token(user)})
 
         refresh = LoginSerializer.get_token(user)
         response = Response(
@@ -451,3 +457,140 @@ class EmailTestView(APIView):
             return Response({"ok": False, "detail": f"Falha ao enviar: {exc.__class__.__name__}: {str(exc)[:200]}",
                              "reset_url": bool(_reset_base_url())}, status=200)
         return Response({"ok": True, "detail": f"E-mail de teste enviado para {request.user.email}.", "reset_url": bool(_reset_base_url())})
+
+
+# ---------------------------------------------------------------- verificação em duas etapas
+
+class MfaLoginView(APIView):
+    """Segundo passo do login: troca o `mfa_token` (emitido após a senha ou o Google) + código por tokens de sessão."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        invalid = Response({"detail": "A verificação expirou. Entre novamente."}, status=401)
+        parsed = mfa.read_login_token(request.data.get("mfa_token"))
+        if parsed is None:
+            return invalid
+        user_id, password_tail = parsed
+        user = User.objects.select_related("company").filter(pk=user_id, is_active=True).first()
+        if user is None or user.password[-12:] != password_tail or not user.totp_enabled:
+            return invalid
+        if user.company_id and not user.company.is_active:
+            return Response({"detail": "A conta da empresa está suspensa."}, status=401)
+        wait = lockout.seconds_locked(user.email, "mfa")
+        if wait:
+            return Response({"detail": lockout.message(wait), "code": "account_locked"}, status=429, headers={"Retry-After": str(wait)})
+        if not mfa.verify_any(user, request.data.get("code")):
+            lockout.register_failure(user.email, "mfa")
+            log_action("auth.mfa_failed", request=request, user=user, company=user.company)
+            return Response({"detail": "Código inválido. Confira o aplicativo autenticador ou use um código de recuperação.", "code": "mfa_invalid"}, status=401)
+        lockout.clear(user.email, "mfa")
+        refresh = LoginSerializer.get_token(user)
+        response = Response({"access": str(refresh.access_token), "refresh": str(refresh), "user": UserSerializer(user).data})
+        log_action("auth.login", request=request, user=user, company=user.company, method="mfa")
+        apply_to_response(request, response)
+        return response
+
+
+class _MfaManageView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    @staticmethod
+    def _password_ok(request) -> bool:
+        password = request.data.get("password")
+        return isinstance(password, str) and bool(password) and request.user.check_password(password)
+
+    def _guard(self, request):
+        """Confirma a senha atual e respeita o bloqueio de tentativas de código. Devolve uma Response de erro ou None."""
+        wait = lockout.seconds_locked(request.user.email, "mfa")
+        if wait:
+            return Response({"detail": lockout.message(wait), "code": "account_locked"}, status=429, headers={"Retry-After": str(wait)})
+        if not self._password_ok(request):
+            return Response({"detail": "Senha atual incorreta."}, status=400)
+        return None
+
+
+class MfaSetupView(_MfaManageView):
+    """Passo 1: gera o segredo (ainda não vale). Exige a senha, para um acesso roubado não conseguir trancar o dono fora."""
+
+    def post(self, request):
+        error = self._guard(request)
+        if error:
+            return error
+        user = request.user
+        if user.totp_enabled:
+            return Response({"detail": "A verificação em duas etapas já está ligada."}, status=400)
+        secret = mfa.new_secret()
+        try:
+            mfa.set_user_secret(user, secret)
+        except ImproperlyConfigured:
+            security_log.error("Verificação em duas etapas indisponível: CREDENTIALS_ENCRYPTION_KEY não configurada.")
+            return Response({"detail": "A verificação em duas etapas não está disponível no servidor agora."}, status=503)
+        user.totp_last_step = 0
+        user.save(update_fields=["totp_secret_enc", "totp_last_step"])
+        return Response({"secret": secret, "otpauth_uri": mfa.provisioning_uri(secret, user.email)})
+
+
+class MfaEnableView(_MfaManageView):
+    """Passo 2: confirma com um código do aplicativo, liga e devolve os códigos de recuperação (só desta vez)."""
+
+    def post(self, request):
+        user = request.user
+        wait = lockout.seconds_locked(user.email, "mfa")
+        if wait:
+            return Response({"detail": lockout.message(wait), "code": "account_locked"}, status=429, headers={"Retry-After": str(wait)})
+        if user.totp_enabled or not user.totp_secret_enc:
+            return Response({"detail": "Comece a configuração pelo passo 1."}, status=400)
+        if not mfa.verify_totp(user, request.data.get("code")):
+            lockout.register_failure(user.email, "mfa")
+            return Response({"detail": "Código inválido. Confira o aplicativo e tente de novo.", "code": "mfa_invalid"}, status=400)
+        codes = mfa.generate_recovery_codes(user)
+        user.totp_enabled = True
+        user.save(update_fields=["totp_enabled", "recovery_codes"])
+        lockout.clear(user.email, "mfa")
+        log_action("auth.mfa_enabled", request=request, user=user, company=user.company)
+        return Response({"recovery_codes": codes})
+
+
+class MfaDisableView(_MfaManageView):
+    def post(self, request):
+        error = self._guard(request)
+        if error:
+            return error
+        user = request.user
+        if not user.totp_enabled:
+            return Response({"detail": "A verificação em duas etapas não está ligada."}, status=400)
+        if not mfa.verify_any(user, request.data.get("code")):
+            lockout.register_failure(user.email, "mfa")
+            return Response({"detail": "Código inválido.", "code": "mfa_invalid"}, status=400)
+        user.totp_enabled = False
+        user.totp_secret_enc = ""
+        user.totp_last_step = 0
+        user.recovery_codes = []
+        user.save(update_fields=["totp_enabled", "totp_secret_enc", "totp_last_step", "recovery_codes"])
+        lockout.clear(user.email, "mfa")
+        log_action("auth.mfa_disabled", request=request, user=user, company=user.company)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MfaRecoveryCodesView(_MfaManageView):
+    """Gera um novo conjunto de códigos de recuperação (o anterior deixa de valer). Exige senha e um código."""
+
+    def post(self, request):
+        error = self._guard(request)
+        if error:
+            return error
+        user = request.user
+        if not user.totp_enabled:
+            return Response({"detail": "A verificação em duas etapas não está ligada."}, status=400)
+        if not mfa.verify_any(user, request.data.get("code")):
+            lockout.register_failure(user.email, "mfa")
+            return Response({"detail": "Código inválido.", "code": "mfa_invalid"}, status=400)
+        codes = mfa.generate_recovery_codes(user)
+        user.save(update_fields=["recovery_codes"])
+        log_action("auth.mfa_recovery_regenerated", request=request, user=user, company=user.company)
+        return Response({"recovery_codes": codes})
