@@ -4,6 +4,7 @@ import { Link, Navigate } from "react-router-dom";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import GoogleSignIn from "../components/GoogleSignIn";
+import MfaStep from "../components/MfaStep";
 
 function GoogleMark() {
   return (
@@ -35,7 +36,8 @@ function Backdrop() {
 }
 
 export default function Login() {
-  const { user, login, register, loginWithGoogle } = useAuth();
+  const { user, login, register, loginWithGoogle, completeMfa } = useAuth();
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [company, setCompany] = useState("");
   const [accepted, setAccepted] = useState(false);
@@ -54,7 +56,8 @@ export default function Login() {
       }
       setBusy(true);
       try {
-        await loginWithGoogle(credential, mode === "register" ? { companyName: company.trim(), acceptTerms: true } : {});
+        const pending = await loginWithGoogle(credential, mode === "register" ? { companyName: company.trim(), acceptTerms: true } : {});
+        if (pending) setMfaToken(pending.mfaToken);
       } catch (err) {
         if (err instanceof ApiError && err.status === 429) setError("Muitas tentativas. Aguarde um minuto e tente novamente.");
         else if (err instanceof ApiError && err.status === 0) setError("Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.");
@@ -73,7 +76,10 @@ export default function Login() {
     setError(null);
     setBusy(true);
     try {
-      if (mode === "login") await login(email, password);
+      if (mode === "login") {
+        const pending = await login(email, password);
+        if (pending) setMfaToken(pending.mfaToken);
+      }
       else await register({ company_name: company, email, password, accept_terms: accepted });
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
@@ -85,6 +91,20 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (mfaToken) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center overflow-hidden px-5">
+        <Backdrop />
+        <div className="relative w-full max-w-sm">
+          <MfaStep
+            onSubmit={(code) => completeMfa(mfaToken, code)}
+            onCancel={() => { setMfaToken(null); setPassword(""); setError(null); }}
+          />
+        </div>
+      </div>
+    );
   }
 
   const pill = "w-full rounded-full border border-[#2a3a5c] bg-[#0b1220]/80 px-5 py-3 text-base text-wtx-text placeholder:text-wtx-muted outline-none transition focus:border-wtx-blue focus:shadow-[0_0_0_3px_rgba(47,107,255,0.25)]";

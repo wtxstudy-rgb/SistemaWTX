@@ -9,6 +9,11 @@ from .views import (
     GoogleLoginView,
     LoginView,
     LogoutView,
+    MfaDisableView,
+    MfaEnableView,
+    MfaLoginView,
+    MfaRecoveryCodesView,
+    MfaSetupView,
     MeView,
     PasswordResetConfirmView, EmailTestView,
     PasswordResetRequestView,
@@ -23,6 +28,11 @@ router.register("users", CompanyUserViewSet, basename="company-user")
 
 urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
+    path("login/mfa/", MfaLoginView.as_view(), name="login-mfa"),
+    path("mfa/setup/", MfaSetupView.as_view(), name="mfa-setup"),
+    path("mfa/enable/", MfaEnableView.as_view(), name="mfa-enable"),
+    path("mfa/disable/", MfaDisableView.as_view(), name="mfa-disable"),
+    path("mfa/recovery-codes/", MfaRecoveryCodesView.as_view(), name="mfa-recovery"),
     path("refresh/", RefreshView.as_view(), name="token-refresh"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("register/", RegisterCompanyView.as_view(), name="register"),

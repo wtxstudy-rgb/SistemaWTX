@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type User } from "../api";
 import { useAuth } from "../auth";
 import PrivacyData from "../components/PrivacyData";
+import TwoFactorCard from "../components/TwoFactorCard";
 
 type Member = Pick<User, "id" | "email" | "first_name" | "last_name" | "role"> & { is_active: boolean };
 type Page = { results: Member[] };
@@ -78,6 +79,8 @@ export default function Settings() {
         <div className="text-xs text-wtx-muted">Empresa</div>
         <div className="mt-1 text-lg font-semibold">{user?.company_name ?? "Plataforma WTX"}</div>
       </section>
+
+      <TwoFactorCard />
 
       {!isAdmin ? (
         <p className="text-sm text-wtx-muted">A gestão de usuários está disponível apenas para administradores da empresa.</p>

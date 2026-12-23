@@ -4,10 +4,13 @@ import { api, clearDataCache, clearTokens, getRefreshToken, restoreSession, setT
 type AuthState = {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Devolve `{ mfaToken }` quando a conta tem verificação em duas etapas: falta confirmar o código (completeMfa). */
+  login: (email: string, password: string) => Promise<MfaPending | null>;
   register: (input: { company_name: string; email: string; password: string; accept_terms: boolean }) => Promise<void>;
   /** Entra (ou cria a conta) com o token que o botão do Google entrega. */
-  loginWithGoogle: (credential: string, opts?: { companyName?: string; acceptTerms?: boolean }) => Promise<void>;
+  loginWithGoogle: (credential: string, opts?: { companyName?: string; acceptTerms?: boolean }) => Promise<MfaPending | null>;
+  /** Segundo passo do login: código do aplicativo autenticador (ou de recuperação). */
+  completeMfa: (mfaToken: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   /** Busca de novo os dados do usuário (ex.: depois de confirmar o e-mail em outra aba). */
   refreshUser: () => Promise<void>;
@@ -16,6 +19,12 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 type TokenResponse = { access: string; refresh?: string; user: User };
+type MfaResponse = { mfa_required: true; mfa_token: string };
+export type MfaPending = { mfaToken: string };
+
+function isMfa(data: TokenResponse | MfaResponse): data is MfaResponse {
+  return (data as MfaResponse).mfa_required === true;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -41,10 +50,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const data = await api<TokenResponse>("/auth/login/", {
+    const data = await api<TokenResponse | MfaResponse>("/auth/login/", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
+    if (isMfa(data)) return { mfaToken: data.mfa_token };
+    clearDataCache();
+    setTokens(data.access, data.refresh);
+    setUser(data.user);
+    return null;
+  }, []);
+
+  const completeMfa = useCallback(async (mfaToken: string, code: string) => {
+    const data = await api<TokenResponse>("/auth/login/mfa/", { method: "POST", body: JSON.stringify({ mfa_token: mfaToken, code }) });
     clearDataCache();
     setTokens(data.access, data.refresh);
     setUser(data.user);
@@ -58,13 +76,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loginWithGoogle = useCallback(async (credential: string, opts: { companyName?: string; acceptTerms?: boolean } = {}) => {
-    const data = await api<TokenResponse>("/auth/google/", {
+    const data = await api<TokenResponse | MfaResponse>("/auth/google/", {
       method: "POST",
       body: JSON.stringify({ credential, ...(opts.companyName ? { company_name: opts.companyName } : {}), ...(opts.acceptTerms ? { accept_terms: true } : {}) }),
     });
+    if (isMfa(data)) return { mfaToken: data.mfa_token };
     clearDataCache();
     setTokens(data.access, data.refresh);
     setUser(data.user);
+    return null;
   }, []);
 
   const logout = useCallback(async () => {
@@ -86,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, loginWithGoogle, logout, refreshUser }), [user, loading, login, register, loginWithGoogle, logout, refreshUser]);
+  const value = useMemo(() => ({ user, loading, login, register, loginWithGoogle, completeMfa, logout, refreshUser }), [user, loading, login, register, loginWithGoogle, completeMfa, logout, refreshUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
