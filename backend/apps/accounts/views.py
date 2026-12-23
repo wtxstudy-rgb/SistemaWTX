@@ -26,7 +26,7 @@ from apps.core.audit import client_ip, log_action
 from apps.billing.services import start_trial
 from apps.core.permissions import EmailVerified, IsCompanyAdmin
 
-from . import google_auth
+from . import google_auth, lockout
 from .email_verification import read_token, send_verification_email
 from .models import Company, Role, User
 from .session_cookie import (
@@ -56,12 +56,18 @@ class LoginView(TokenObtainPairView):
     throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
+        email = str(request.data.get("email", "")).strip().lower()[:254]
+        wait = lockout.seconds_locked(email) if email else 0
+        if wait:
+            log_action("auth.login_locked", request=request, email=_masked_email(email))
+            return Response({"detail": lockout.message(wait), "code": "account_locked"}, status=429, headers={"Retry-After": str(wait)})
         try:
             response = super().post(request, *args, **kwargs)
         except AuthenticationFailed:
             self._register_failure(request)
             raise
         if response.status_code == 200:
+            lockout.clear(email)
             user = User.objects.filter(email=str(request.data.get("email", "")).lower()).first()
             log_action("auth.login", request=request, user=user)
             apply_to_response(request, response)
@@ -75,12 +81,7 @@ class LoginView(TokenObtainPairView):
         email = str(request.data.get("email", "")).strip().lower()[:254]
         shown = _masked_email(email)
         log_action("auth.login_failed", request=request, email=shown)
-        key = "login_fail:" + hashlib.sha256(email.encode()).hexdigest()[:32]
-        cache.add(key, 0, self.FAILURE_WINDOW_SECONDS)
-        try:
-            count = cache.incr(key)
-        except ValueError:
-            return
+        count = lockout.register_failure(email)
         if count == self.FAILURE_ALERT_THRESHOLD:
             log_action("auth.login_suspicious", request=request, email=shown, failures=count)
             security_log.warning("ALERTA login suspeito: %s falhas seguidas para %s (ip %s)", count, shown, client_ip(request))

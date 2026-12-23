@@ -76,8 +76,10 @@ export default function Login() {
       if (mode === "login") await login(email, password);
       else await register({ company_name: company, email, password, accept_terms: accepted });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) setError("Muitas tentativas. Aguarde um minuto e tente novamente.");
-      else if (err instanceof ApiError && err.status === 401) setError("E-mail ou senha incorretos, ou conta suspensa.");
+      if (err instanceof ApiError && err.status === 429) {
+        const locked = (err.data as { code?: string } | null)?.code === "account_locked";
+        setError(locked ? err.message : "Muitas tentativas. Aguarde um minuto e tente novamente.");
+      } else if (err instanceof ApiError && err.status === 401) setError("E-mail ou senha incorretos, ou conta suspensa.");
       else if (err instanceof ApiError && err.status === 0) setError("Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.");
       else setError(err instanceof Error ? err.message : "Erro inesperado.");
     } finally {
