@@ -8,12 +8,12 @@ Marque `[x]` quando o PR do item for mesclado. Itens que dependem só do dono fi
 
 ## Código (o piloto automático pode fazer)
 
-- [ ] Impor limites do plano para agentes de IA (criar acima do limite devolve 403 com mensagem clara, e a tela mostra o uso).
-- [ ] Impor limites do plano para integrações e para sites.
-- [ ] Unificar as rotas `/plano` e `/planos` em uma só, com redirecionamento da antiga.
-- [ ] Paginação nas listas grandes do front (contatos, histórico de mensagens, agendamentos).
-- [ ] Bloqueio temporário da conta após várias senhas erradas (com aviso por e-mail ao dono da conta).
-- [ ] Autenticação em dois fatores (TOTP) opcional para administradores.
+- [x] Limites do plano para agentes de IA (PR #33).
+- [x] Integrações (variáveis de ambiente) e sites (1 por empresa) não têm o que limitar; ver PLANOS.md.
+- [x] `/plano` (Meu plano) e `/planos` (escolher plano) são telas diferentes; nada a unificar.
+- [x] Listas grandes: contatos, histórico de mensagens e agenda já eram paginados; as de atendimento, conhecimento e automações agora são limitadas (PR de paginação).
+- [x] Bloqueio temporário da conta após senhas erradas (PR #37).
+- [x] Verificação em duas etapas (TOTP) opcional (PR #38).
 - [ ] Testes de ponta a ponta do fluxo cadastro → confirmar e-mail → trial → primeiro agente.
 
 ## Só o dono (Render, Neon, Google, Brevo)

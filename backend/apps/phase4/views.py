@@ -9,6 +9,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.core.mixins import TenantScopedMixin, RoleActionsMixin
+from django.db.models import F
+from apps.core.pagination import BoundedListPagination, BoundedTailListPagination
 from apps.core.permissions import IsAnyCompanyMember, plan_feature
 from . import embeddings
 from .models import KnowledgeDocument, KnowledgeChunk, AutomationRule, AutomationRun, Conversation, Message
@@ -17,10 +19,10 @@ from .services import retrieve, index_document, execute_rule, verify_whatsapp_si
 
 class TenantViewSet(RoleActionsMixin, TenantScopedMixin, viewsets.ModelViewSet):
     write_role = "staff"
-    pagination_class = None
+    pagination_class = BoundedListPagination  # lista simples (como antes), mas limitada; ?page=N pagina de verdade
 
 class KnowledgeDocumentViewSet(TenantViewSet):
-    queryset = KnowledgeDocument.objects.all()
+    queryset = KnowledgeDocument.objects.order_by("-id")
     serializer_class = KnowledgeDocumentSerializer
     required_feature = "knowledge"
 
@@ -53,12 +55,12 @@ class KnowledgeChunkViewSet(TenantViewSet):
     required_feature = "knowledge"
 
 class AutomationRuleViewSet(TenantViewSet):
-    queryset = AutomationRule.objects.all()
+    queryset = AutomationRule.objects.order_by("-id")
     serializer_class = AutomationRuleSerializer
     required_feature = "automations"
 
 class AutomationRunViewSet(TenantViewSet):
-    queryset = AutomationRun.objects.select_related("rule")
+    queryset = AutomationRun.objects.select_related("rule").order_by("-id")
     serializer_class = AutomationRunSerializer
     required_feature = "automations"
     def create(self, request, *args, **kwargs):
@@ -72,7 +74,7 @@ class AutomationRunViewSet(TenantViewSet):
         return Response(self.get_serializer(run).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 class ConversationViewSet(TenantViewSet):
-    queryset = Conversation.objects.select_related("contact", "assigned_to")
+    queryset = Conversation.objects.select_related("contact", "assigned_to").order_by(F("last_message_at").desc(nulls_last=True), "-id")
     serializer_class = ConversationSerializer
     required_feature = "support"
 
@@ -98,9 +100,10 @@ class ConversationViewSet(TenantViewSet):
         return Response({"whatsapp_send_enabled": whatsapp_configured(request.user.company), "webhook_signature_configured": bool(getattr(settings, "WHATSAPP_APP_SECRET", ""))})
 
 class MessageViewSet(TenantViewSet):
-    queryset = Message.objects.select_related("conversation")
+    queryset = Message.objects.select_related("conversation").order_by("created_at", "id")
     serializer_class = MessageSerializer
     required_feature = "support"
+    pagination_class = BoundedTailListPagination  # na conversa, ficam as mensagens mais recentes, em ordem cronológica
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
